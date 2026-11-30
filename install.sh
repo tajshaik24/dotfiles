@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Install these dotfiles: link config files into $HOME, install Homebrew
-# packages, and build tcomp. Safe to run repeatedly.
-#   ./install.sh        shell essentials only (Brewfile); fine for a work laptop
-#   ./install.sh --all  also projects and apps (Brewfile.personal)
+# packages, build tcomp, and install Claude Code if missing. Safe to run
+# repeatedly.
+#   ./install.sh        essentials and dev tools (Brewfile); fine for a work laptop
+#   ./install.sh --all  also personal apps (Brewfile.personal)
 set -euo pipefail
 
 BREWFILES=(Brewfile)
@@ -92,6 +93,13 @@ link tcomp/abbr.tsv "$TCOMP_DIR/abbr.tsv"
 if [ ! -f "$TCOMP_DIR/commands.txt" ]; then
   echo "⚙️  Indexing commands for tcomp (one time)..."
   "$HOME/.local/bin/tcomp" setup --shell zsh
+fi
+
+# Claude Code, if it isn't installed: Anthropic's installer, which keeps it
+# updated (the Homebrew cask lags behind).
+if ! command -v claude >/dev/null 2>&1 && [ ! -x "$HOME/.local/bin/claude" ]; then
+  echo "🤖 Installing Claude Code..."
+  curl -fsSL https://claude.ai/install.sh | bash >/dev/null
 fi
 
 # Rex's own agent integration: a skill, plus a Claude Code hook through which

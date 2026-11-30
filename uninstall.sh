@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Remove what install.sh set up: links and the tcomp binary. Leaves Homebrew
-# packages, ~/.config/tcomp (history), and the repo itself untouched.
+# packages, Claude Code, ~/.config/tcomp (history), and the repo itself
+# untouched.
 set -euo pipefail
 
 DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
