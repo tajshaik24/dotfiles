@@ -65,10 +65,26 @@ brew bundle --quiet --file="$DOTFILES_DIR/Brewfile"
 # Antigravity IDE, if installed (it isn't in the Brewfile): `code` opens it,
 # settings are linked from antigravity/, and brew installs its extensions.
 ide_cli="/Applications/Antigravity IDE.app/Contents/Resources/app/bin/antigravity-ide"
-if [ -x "$ide_cli" ]; then
+ide_user="$HOME/Library/Application Support/Antigravity IDE/User"
+# True if every extension in antigravity/Brewfile is installed. The CLI often
+# crashes on exit after printing the full list, so its exit status is ignored.
+ide_extensions_installed() {
+  local installed
+  installed="$("$ide_cli" --list-extensions 2>/dev/null || true)"
+  sed -n 's/^vscode "\([^"]*\)".*/\1/p' "$DOTFILES_DIR/antigravity/Brewfile" |
+    while read -r ext; do
+      grep -qixF "$ext" <<<"$installed" || return 1
+    done
+}
+# Skip when `code`, settings.json and the extensions are already in place.
+if [ -x "$ide_cli" ] &&
+  [ "$HOMEBREW_PREFIX/bin/code" -ef "$ide_cli" ] &&
+  [ "$ide_user/settings.json" -ef "$DOTFILES_DIR/antigravity/settings.json" ] &&
+  ide_extensions_installed; then
+  echo "🪐 Antigravity IDE is already set up"
+elif [ -x "$ide_cli" ]; then
   echo "🪐 Setting up Antigravity IDE..."
   ln -sf "$ide_cli" "$HOMEBREW_PREFIX/bin/code"
-  ide_user="$HOME/Library/Application Support/Antigravity IDE/User"
   mkdir -p "$ide_user"
   link antigravity/settings.json "$ide_user/settings.json"
   # The IDE's CLI sometimes crashes on exit (V8 fatal error), which fails the

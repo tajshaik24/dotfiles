@@ -46,7 +46,8 @@ Agents installing this should follow [AGENTS.md](AGENTS.md).
    Notion Calendar and OrbStack. Packages that aren't listed are left alone, and Homebrew
    won't replace an app you installed yourself.
 3. If Antigravity IDE is installed: points `code` at it, links its `settings.json`, and
-   installs the extensions in `antigravity/Brewfile`.
+   installs the extensions in `antigravity/Brewfile`. Skips this step when all of that is
+   already in place.
 4. Builds tcomp into `~/.local/bin`, links its abbreviations, and indexes your commands once.
 5. If Claude Code isn't installed, installs it into `~/.local/bin` with
    [Anthropic's installer](https://claude.ai/install.sh). It updates itself from then on.
