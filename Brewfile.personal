@@ -1,8 +1,0 @@
-# Personal apps, on top of Brewfile.
-# Installed by: ./install.sh --all
-# List anything installed that's in neither file:
-#   cat Brewfile Brewfile.personal antigravity/Brewfile | brew bundle cleanup --file=-
-
-cask "antigravity-ide"            # Google Antigravity IDE
-cask "claude"
-cask "zoom"

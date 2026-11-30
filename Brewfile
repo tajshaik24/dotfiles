@@ -1,7 +1,8 @@
-# Essentials for any Mac, including a work laptop: what the shell setup
-# (zshrc, tmux.conf, tcomp) needs, dev tools and everyday apps.
-# install.sh always installs this. Personal apps are in Brewfile.personal
-# (install.sh --all).
+# Installed by install.sh on every Mac, including work laptops: what the shell
+# setup (zshrc, tmux.conf, tcomp) needs, dev tools, and a few apps. Other apps
+# are installed by hand.
+# List anything installed that isn't here:
+#   cat Brewfile antigravity/Brewfile | brew bundle cleanup --file=-
 
 # Shell
 brew "rust"                       # builds tcomp from ./tcomp
@@ -19,7 +20,7 @@ brew "uv"                         # Python versions and packages for projects
 brew "openssl@3"                  # build flags in zshrc (LDFLAGS/CPPFLAGS)
 brew "poppler"                    # PDF tools: pdftotext, pdftoppm
 
-# Everyday tools
+# Everyday tools and apps
 brew "gh"                         # GitHub CLI
 brew "awscli"                     # AWS CLI
 brew "mole"                       # clean up and optimize the Mac

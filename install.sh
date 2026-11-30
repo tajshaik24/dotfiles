@@ -1,18 +1,13 @@
 #!/usr/bin/env bash
-# Install these dotfiles: link config files into $HOME, install Homebrew
-# packages, build tcomp, and install Claude Code if missing. Safe to run
-# repeatedly.
-#   ./install.sh        essentials and dev tools (Brewfile); fine for a work laptop
-#   ./install.sh --all  also personal apps (Brewfile.personal)
+# Install these dotfiles: link config files into $HOME, install the Homebrew
+# packages in Brewfile, build tcomp, and install Claude Code if missing. Safe
+# to run repeatedly, on a personal Mac or a work laptop.
 set -euo pipefail
 
-BREWFILES=(Brewfile)
-ALL=false
-case "${1:-}" in
-  "") ;;
-  --all) BREWFILES+=(Brewfile.personal); ALL=true ;;
-  *) echo "Usage: $0 [--all]" >&2; exit 2 ;;
-esac
+if [ $# -gt 0 ]; then
+  echo "Usage: $0" >&2
+  exit 2
+fi
 
 DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BACKUP_DIR="$HOME/dotfiles_backup_$(date +%Y%m%d_%H%M%S)"
@@ -57,24 +52,22 @@ if [ -f "$BACKUP_DIR/.zsh_prompt/private_keys" ] && [ ! -f "$DOTFILES_DIR/.zsh_p
   echo "🔐 Kept your existing private_keys"
 fi
 
-for brewfile in "${BREWFILES[@]}"; do
-  echo "📦 Installing Homebrew packages from $brewfile..."
-  # Homebrew won't load formulae from third-party taps until each is trusted.
-  # Trust exactly the user/tap/formula entries listed in the Brewfile.
-  sed -n 's/^brew "\([^"/]*\/[^"/]*\/[^"]*\)".*/\1/p' "$DOTFILES_DIR/$brewfile" |
-    while read -r formula; do
-      brew tap "${formula%/*}" >/dev/null
-      brew trust --formula "$formula" >/dev/null
-    done
-  brew bundle --quiet --file="$DOTFILES_DIR/$brewfile"
-done
+echo "📦 Installing Homebrew packages..."
+# Homebrew won't load formulae from third-party taps until each is trusted.
+# Trust exactly the user/tap/formula entries listed in the Brewfile.
+sed -n 's/^brew "\([^"/]*\/[^"/]*\/[^"]*\)".*/\1/p' "$DOTFILES_DIR/Brewfile" |
+  while read -r formula; do
+    brew tap "${formula%/*}" >/dev/null
+    brew trust --formula "$formula" >/dev/null
+  done
+brew bundle --quiet --file="$DOTFILES_DIR/Brewfile"
 
-# Antigravity IDE (cask "antigravity-ide" in Brewfile.personal), --all only:
-# `code` opens it, settings are linked from antigravity/, and brew installs
-# its extensions.
-if $ALL && command -v antigravity-ide >/dev/null 2>&1; then
+# Antigravity IDE, if installed (it isn't in the Brewfile): `code` opens it,
+# settings are linked from antigravity/, and brew installs its extensions.
+ide_cli="/Applications/Antigravity IDE.app/Contents/Resources/app/bin/antigravity-ide"
+if [ -x "$ide_cli" ]; then
   echo "🪐 Setting up Antigravity IDE..."
-  ln -sf "$HOMEBREW_PREFIX/bin/antigravity-ide" "$HOMEBREW_PREFIX/bin/code"
+  ln -sf "$ide_cli" "$HOMEBREW_PREFIX/bin/code"
   ide_user="$HOME/Library/Application Support/Antigravity IDE/User"
   mkdir -p "$ide_user"
   link antigravity/settings.json "$ide_user/settings.json"
