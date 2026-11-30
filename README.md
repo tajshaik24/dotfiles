@@ -15,9 +15,10 @@ Requires [Homebrew](https://brew.sh). `install.sh` is safe to re-run. It:
 
 1. Links `~/.zshrc`, `~/.zsh_prompt`, `~/.tmux.conf` and `~/.vimrc` to this repo, moving any existing real files to `~/dotfiles_backup_<timestamp>/`.
 2. Installs the essentials in `Brewfile`: the shell's dependencies and everyday tools. With `--all`, also the dev tools and apps in `Brewfile.personal`.
-3. Builds tcomp into `~/.local/bin`, links its abbreviations, and indexes your commands once.
-4. Runs `rex skill setup --agent claude` if Rex is installed: Rex's skill, plus the Claude Code hook that lets Rex resume Claude chats after a restart ([Session Restore](https://www.superlogical.com/rex/docs/features/session-restore)). It also removes the old rex-agent-restore hooks.
-5. Optionally asks for a machine name to show in the prompt.
+3. If Antigravity IDE is installed: points `code` at it, links its `settings.json`, and installs the extensions in `antigravity/Brewfile`.
+4. Builds tcomp into `~/.local/bin`, links its abbreviations, and indexes your commands once.
+5. Runs `rex skill setup --agent claude` if Rex is installed: Rex's skill, plus the Claude Code hook that lets Rex resume Claude chats after a restart ([Session Restore](https://www.superlogical.com/rex/docs/features/session-restore)). It also removes the old rex-agent-restore hooks.
+6. Optionally asks for a machine name to show in the prompt.
 
 To update another machine: `git pull`, then `./install.sh` (add `--all` on a personal Mac) if `tcomp/src` or a Brewfile changed. Otherwise just open a new shell.
 
@@ -37,6 +38,7 @@ To update another machine: `git pull`, then `./install.sh` (add `--all` on a per
 | `tcomp/` | tcomp source, zsh script, abbreviations and tests ([details](tcomp/README.md)) |
 | `Brewfile` | Essentials: what the shell setup needs plus everyday tools (always installed) |
 | `Brewfile.personal` | Dev tools for my projects and apps (`install.sh --all`) |
+| `antigravity/` | Antigravity IDE `settings.json` and a Brewfile of its extensions |
 | `install.sh` / `uninstall.sh` | Set up / remove everything above |
 
 ## tcomp: inline completion

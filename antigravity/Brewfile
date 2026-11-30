@@ -1,0 +1,9 @@
+# Antigravity IDE extensions. install.sh runs this after linking `code` to the
+# IDE, since brew bundle installs extensions with whichever `code` it finds.
+vscode "anthropic.claude-code"
+vscode "eamodio.gitlens"
+vscode "github.vscode-github-actions"
+vscode "ms-azuretools.vscode-containers"
+vscode "ms-python.debugpy"
+vscode "ms-python.python"
+vscode "ms-python.vscode-python-envs"

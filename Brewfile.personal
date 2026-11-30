@@ -1,7 +1,7 @@
 # Project tools and personal apps, on top of Brewfile.
 # Installed by: ./install.sh --all
 # List anything installed that's in neither file:
-#   cat Brewfile Brewfile.personal | brew bundle cleanup --file=-
+#   cat Brewfile Brewfile.personal antigravity/Brewfile | brew bundle cleanup --file=-
 
 # Dev tools
 brew "go"                         # GOPATH set in zshrc
@@ -14,7 +14,7 @@ brew "openjdk@17"                 # Android builds (muslim-smart-home sets JAVA_
 
 # Apps
 cask "android-commandlinetools"   # Android SDK for muslim-smart-home
+cask "antigravity-ide"            # Google Antigravity IDE
 cask "claude"
-cask "cursor"
 cask "notion-calendar"
 cask "zoom"

@@ -19,6 +19,7 @@ unlink_if_ours ~/.zsh_prompt
 unlink_if_ours ~/.tmux.conf
 unlink_if_ours ~/.vimrc
 unlink_if_ours ~/.config/tcomp/abbr.tsv
+unlink_if_ours ~/Library/"Application Support/Antigravity IDE/User/settings.json"
 if [ -x ~/.local/bin/tcomp ]; then
   rm ~/.local/bin/tcomp
   echo "  ✓ Removed ~/.local/bin/tcomp"

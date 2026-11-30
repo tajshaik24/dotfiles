@@ -1,0 +1,9 @@
+{
+    "workbench.colorTheme": "Monokai",
+    "files.autoSave": "afterDelay",
+    "editor.fontSize": 14,
+    "editor.wordWrap": "bounded",
+    "workbench.activityBar.location": "top",
+    "claudeCode.preferredLocation": "panel",
+    "claudeCode.hideOnboarding": true
+}

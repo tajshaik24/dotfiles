@@ -67,6 +67,22 @@ for brewfile in "${BREWFILES[@]}"; do
   brew bundle --quiet --file="$DOTFILES_DIR/$brewfile"
 done
 
+# Antigravity IDE (cask "antigravity-ide" in Brewfile.personal): `code` opens
+# it, settings are linked from antigravity/, and brew installs its extensions.
+if command -v antigravity-ide >/dev/null 2>&1; then
+  echo "🪐 Setting up Antigravity IDE..."
+  ln -sf "$HOMEBREW_PREFIX/bin/antigravity-ide" "$HOMEBREW_PREFIX/bin/code"
+  ide_user="$HOME/Library/Application Support/Antigravity IDE/User"
+  mkdir -p "$ide_user"
+  link antigravity/settings.json "$ide_user/settings.json"
+  # The IDE's CLI sometimes crashes on exit (V8 fatal error), which fails the
+  # bundle, so retry before giving up.
+  for try in 1 2 3; do
+    brew bundle --quiet --file="$DOTFILES_DIR/antigravity/Brewfile" && break
+    [ "$try" = 3 ] && echo "⚠️  Some Antigravity IDE extensions failed; re-run install.sh" >&2
+  done
+fi
+
 # One-time migration from the old setup (Homebrew rfig, rex-agent-restore,
 # zsh-autocomplete).
 # Runs after brew bundle so rust stays installed. No-op on new machines.
