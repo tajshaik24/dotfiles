@@ -6,9 +6,10 @@
 set -euo pipefail
 
 BREWFILES=(Brewfile)
+ALL=false
 case "${1:-}" in
   "") ;;
-  --all) BREWFILES+=(Brewfile.personal) ;;
+  --all) BREWFILES+=(Brewfile.personal); ALL=true ;;
   *) echo "Usage: $0 [--all]" >&2; exit 2 ;;
 esac
 
@@ -67,9 +68,10 @@ for brewfile in "${BREWFILES[@]}"; do
   brew bundle --quiet --file="$DOTFILES_DIR/$brewfile"
 done
 
-# Antigravity IDE (cask "antigravity-ide" in Brewfile.personal): `code` opens
-# it, settings are linked from antigravity/, and brew installs its extensions.
-if command -v antigravity-ide >/dev/null 2>&1; then
+# Antigravity IDE (cask "antigravity-ide" in Brewfile.personal), --all only:
+# `code` opens it, settings are linked from antigravity/, and brew installs
+# its extensions.
+if $ALL && command -v antigravity-ide >/dev/null 2>&1; then
   echo "🪐 Setting up Antigravity IDE..."
   ln -sf "$HOMEBREW_PREFIX/bin/antigravity-ide" "$HOMEBREW_PREFIX/bin/code"
   ide_user="$HOME/Library/Application Support/Antigravity IDE/User"
@@ -81,57 +83,6 @@ if command -v antigravity-ide >/dev/null 2>&1; then
     brew bundle --quiet --file="$DOTFILES_DIR/antigravity/Brewfile" && break
     [ "$try" = 3 ] && echo "⚠️  Some Antigravity IDE extensions failed; re-run install.sh" >&2
   done
-fi
-
-# One-time migration from the old setup (Homebrew rfig, rex-agent-restore,
-# zsh-autocomplete).
-# Runs after brew bundle so rust stays installed. No-op on new machines.
-if brew list zsh-autocomplete >/dev/null 2>&1; then
-  echo "🧹 Removing zsh-autocomplete (conflicts with tcomp)..."
-  brew uninstall zsh-autocomplete
-  rm -rf "$HOME/.local/state/zsh-autocomplete" "${ZDOTDIR:-$HOME}"/.zcompdump*
-fi
-if brew list rfig >/dev/null 2>&1; then
-  echo "🧹 Removing Homebrew rfig (replaced by tcomp)..."
-  brew uninstall rfig
-fi
-# rex-agent-restore: Rex now resumes agent chats itself (Claude Code reports
-# its resume command to Rex), so remove the old tool, its agent hooks and its
-# Rex actions, whether they came from Homebrew or the old repo copy.
-if brew list rex-agent-restore >/dev/null 2>&1; then
-  echo "🧹 Removing Homebrew rex-agent-restore (Rex resumes agents itself)..."
-  brew uninstall rex-agent-restore
-fi
-for tap in tamia6/tap pattont/rex-agent-restore; do
-  if brew tap | grep -qx "$tap"; then
-    brew untap "$tap"
-  fi
-done
-# drop_rar_hooks <json file> <jq path to the hook event array>
-drop_rar_hooks() {
-  if [ -f "$1" ] && grep -q rex-agent-restore "$1"; then
-    echo "🧹 Removing rex-agent-restore hook from $1..."
-    jq --indent 2 "if $2 then $2 |= map(select(tostring | contains(\"rex-agent-restore\") | not)) else . end" \
-      "$1" > "$1.tmp" && mv "$1.tmp" "$1"
-  fi
-}
-drop_rar_hooks "$HOME/.claude/settings.json" '.hooks.SessionStart'
-drop_rar_hooks "$HOME/.cursor/hooks.json" '.hooks.sessionStart'
-for f in "$HOME/.config/rex/init.lua" "$HOME/.zshrc.local"; do
-  if [ -f "$f" ] && grep -q '^# >>> rex-agent-restore >>>$\|^-- >>> rex-agent-restore >>>$' "$f"; then
-    sed -i.bak -e '/^# >>> rex-agent-restore >>>$/,/^# <<< rex-agent-restore <<<$/d' \
-      -e '/^-- >>> rex-agent-restore >>>$/,/^-- <<< rex-agent-restore <<<$/d' "$f"
-    rm -f "$f.bak"
-  fi
-done
-rm -f "$HOME/.local/bin/rex-agent-restore" "$HOME/.config/rex/rex_agent_restore.lua"
-rm -rf "$HOME/.local/state/rex-agent-restore" "$HOME/.config/rex-agent-restore"
-rm -f "$HOME/.local/bin/rfig"
-if [ -d "$HOME/.config/rfig" ] && [ ! -e "$TCOMP_DIR" ]; then
-  echo "🚚 Moving ~/.config/rfig to $TCOMP_DIR (keeps your history)..."
-  mv "$HOME/.config/rfig" "$TCOMP_DIR"
-  rm -rf "$TCOMP_DIR"/rfig.zsh "$TCOMP_DIR"/abbr.tsv "$TCOMP_DIR"/generated/rfig.* \
-    "$TCOMP_DIR"/help/rfig "$TCOMP_DIR"/options/rfig.tsv "$TCOMP_DIR"/fallback/rfig.tsv
 fi
 
 echo "🦀 Building tcomp..."

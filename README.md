@@ -15,9 +15,9 @@ Requires [Homebrew](https://brew.sh). `install.sh` is safe to re-run. It:
 
 1. Links `~/.zshrc`, `~/.zsh_prompt`, `~/.tmux.conf` and `~/.vimrc` to this repo, moving any existing real files to `~/dotfiles_backup_<timestamp>/`.
 2. Installs the essentials in `Brewfile`: the shell's dependencies and everyday tools. With `--all`, also the dev tools and apps in `Brewfile.personal`.
-3. If Antigravity IDE is installed: points `code` at it, links its `settings.json`, and installs the extensions in `antigravity/Brewfile`.
+3. With `--all`, if Antigravity IDE is installed: points `code` at it, links its `settings.json`, and installs the extensions in `antigravity/Brewfile`.
 4. Builds tcomp into `~/.local/bin`, links its abbreviations, and indexes your commands once.
-5. Runs `rex skill setup --agent claude` if Rex is installed: Rex's skill, plus the Claude Code hook that lets Rex resume Claude chats after a restart ([Session Restore](https://www.superlogical.com/rex/docs/features/session-restore)). It also removes the old rex-agent-restore hooks.
+5. Runs `rex skill setup --agent claude` if Rex is installed: Rex's skill, plus the Claude Code hook that lets Rex resume Claude chats after a restart ([Session Restore](https://www.superlogical.com/rex/docs/features/session-restore)).
 6. Optionally asks for a machine name to show in the prompt.
 
 To update another machine: `git pull`, then `./install.sh` (add `--all` on a personal Mac) if `tcomp/src` or a Brewfile changed. Otherwise just open a new shell.
@@ -79,5 +79,5 @@ As you type, a menu of candidates appears under the prompt: subcommands, flags w
 ## Notes
 
 - **Conda:** the prompt shows the active env itself. Run `conda config --set changeps1 false` once per machine so it doesn't appear twice.
-- **Don't install zsh-autocomplete:** it rebinds the same widgets as tcomp. `install.sh` removes it if present.
+- **Don't install zsh-autocomplete:** it rebinds the same widgets as tcomp.
 - **Uninstall:** `./uninstall.sh` removes the links and `~/.local/bin/tcomp`. Homebrew packages and tcomp history are kept.

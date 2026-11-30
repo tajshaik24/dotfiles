@@ -8,7 +8,7 @@ brew "rust"                       # builds tcomp from ./tcomp
 brew "zsh-syntax-highlighting"
 brew "fzf"                        # gcb abbreviation: pick a branch to check out
 brew "tmux"                       # tmux.conf; tcomp's end-to-end test
-brew "jq"                         # JSON on the command line; install.sh cleanup
+brew "jq"                         # JSON on the command line
 brew "direnv"                     # per-directory env (hooked in ~/.zshrc.local)
 cask "font-jetbrains-mono"        # terminal font
 
