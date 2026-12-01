@@ -160,7 +160,8 @@ default: `<repo>/.claude/worktrees/<name>` on branch `worktree-<name>`.
 - **Antigravity IDE** — its `settings.json` is a link to `antigravity/settings.json`, so
   changing a setting in the IDE edits the repo; commit it. To keep a new extension, add a
   `vscode "publisher.name"` line to `antigravity/Brewfile`.
-- **Uninstall** — `./uninstall.sh` removes the links (including the IDE's `settings.json`)
+- **Uninstall** — `./uninstall.sh` removes the links (including the IDE's `settings.json`
+  and the `code` command, if it still points at Antigravity IDE)
   and `~/.local/bin/tcomp`, and takes the worktree hooks out of
   `~/.claude/settings.json`. The `CLAUDE.md` rule and the Twig skill stay.
   Homebrew packages, IDE extensions, Claude Code and tcomp

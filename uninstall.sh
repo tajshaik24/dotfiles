@@ -21,6 +21,14 @@ unlink_if_ours ~/.tmux.conf
 unlink_if_ours ~/.vimrc
 unlink_if_ours ~/.config/tcomp/abbr.tsv
 unlink_if_ours ~/Library/"Application Support/Antigravity IDE/User/settings.json"
+# The `code` command install.sh pointed at Antigravity IDE; any other `code` is left alone.
+ide_cli="/Applications/Antigravity IDE.app/Contents/Resources/app/bin/antigravity-ide"
+for code in /opt/homebrew/bin/code /usr/local/bin/code; do
+  if [ -L "$code" ] && [ "$(readlink "$code")" = "$ide_cli" ]; then
+    rm "$code"
+    echo "  ✓ Removed $code"
+  fi
+done
 unlink_if_ours ~/.claude/hooks/twig-worktree-create.sh
 unlink_if_ours ~/.claude/hooks/twig-worktree-remove.sh
 unlink_if_ours ~/.claude/worktreeinclude
