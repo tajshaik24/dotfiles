@@ -153,12 +153,6 @@ if ! grep -qs 'cargo gc' "$rules"; then
   echo "  ✓ Added the cargo gc rule to $rules"
 fi
 
-# Earlier installs had a daily refresh hook that also wrote a cargo-gc skill;
-# both are gone, so clear what they left behind.
-if [ -L ~/.claude/hooks/refresh-agent-tools.sh ]; then rm ~/.claude/hooks/refresh-agent-tools.sh; fi
-rm -rf ~/.claude/skills/cargo-gc
-rm -f ~/.claude/state/refresh-agent-tools.stamp ~/.claude/state/*.SKILL.md
-
 # Merge the hooks into settings.json, keeping everything else in it. Earlier
 # copies of ours are dropped first, so re-running doesn't add duplicates.
 settings=~/.claude/settings.json
@@ -167,9 +161,7 @@ jq 'def without($name): (. // []) | map(.hooks |= map(select(.command | contains
   .hooks.WorktreeCreate = [{"hooks": [{"type": "command", "command": "~/.claude/hooks/twig-worktree-create.sh", "timeout": 300}]}]
   | .hooks.WorktreeRemove = [{"hooks": [{"type": "command", "command": "~/.claude/hooks/twig-worktree-remove.sh", "timeout": 120}]}]
   | .hooks.PreToolUse = (.hooks.PreToolUse | without("cargo-gc-rewrite"))
-      + [{"matcher": "Bash", "hooks": [{"type": "command", "command": "~/.claude/hooks/cargo-gc-rewrite.py", "timeout": 10}]}]
-  | if .hooks.SessionStart then .hooks.SessionStart |= without("refresh-agent-tools") else . end
-  | if .hooks.SessionStart == [] then del(.hooks.SessionStart) else . end' \
+      + [{"matcher": "Bash", "hooks": [{"type": "command", "command": "~/.claude/hooks/cargo-gc-rewrite.py", "timeout": 10}]}]' \
   "$settings" > "$settings.tmp"
 if cmp -s "$settings" "$settings.tmp"; then
   rm "$settings.tmp"

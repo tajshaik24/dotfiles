@@ -25,11 +25,10 @@ unlink_if_ours ~/.claude/hooks/twig-worktree-create.sh
 unlink_if_ours ~/.claude/hooks/twig-worktree-remove.sh
 unlink_if_ours ~/.claude/worktreeinclude
 unlink_if_ours ~/.claude/hooks/cargo-gc-rewrite.py
-unlink_if_ours ~/.claude/hooks/refresh-agent-tools.sh
 # Without their scripts our hooks would fail, so drop them too, leaving other
 # tools' hooks (such as Rex's) in place.
 settings=~/.claude/settings.json
-ours='twig-worktree-|cargo-gc-rewrite|refresh-agent-tools'
+ours='twig-worktree-|cargo-gc-rewrite'
 if [ -f "$settings" ] && jq -e --arg ours "$ours" '[.hooks[]?[]?.hooks[]?.command | test($ours)] | any' "$settings" >/dev/null 2>&1; then
   cp "$settings" "$settings.bak"
   jq --arg ours "$ours" '.hooks |= (map_values(map(.hooks |= map(select(.command | test($ours) | not)))
