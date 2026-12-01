@@ -55,6 +55,11 @@ fi
 echo "📦 Installing Homebrew packages..."
 # Homebrew won't load formulae from third-party taps until each is trusted.
 # Trust exactly the user/tap/formula entries listed in the Brewfile.
+# Taps hosted at a custom URL (tap "user/name", "url") are added first.
+sed -n 's/^tap "\([^"]*\)", *"\([^"]*\)".*/\1 \2/p' "$DOTFILES_DIR/Brewfile" |
+  while read -r tap url; do
+    brew tap "$tap" "$url" >/dev/null
+  done
 sed -n 's/^brew "\([^"/]*\/[^"/]*\/[^"]*\)".*/\1/p' "$DOTFILES_DIR/Brewfile" |
   while read -r formula; do
     brew tap "${formula%/*}" >/dev/null
@@ -116,6 +121,36 @@ fi
 if command -v rex >/dev/null 2>&1; then
   echo "🔁 Setting up Rex for agents..."
   rex skill setup --agent claude >/dev/null
+fi
+
+# Claude Code worktrees through Twig (git-twig, from the Brewfile): every
+# worktree Claude Code creates (--worktree, EnterWorktree, agent isolation) is
+# a copy-on-write clone. The hooks honor worktree.baseRef, sparsePaths,
+# symlinkDirectories and .worktreeinclude, and stash uncommitted work before
+# removal. ~/.claude/worktreeinclude lists what to copy in every repo.
+echo "🌿 Setting up Twig worktrees for Claude Code..."
+if ! git twig --version >/dev/null 2>&1; then
+  echo "❌ git-twig is missing after brew bundle. Run: brew install leostera/git-twig/git-twig" >&2
+  exit 1
+fi
+mkdir -p ~/.claude/hooks ~/.claude/skills/git-twig
+link claude/hooks/twig-worktree-create.sh ~/.claude/hooks/twig-worktree-create.sh
+link claude/hooks/twig-worktree-remove.sh ~/.claude/hooks/twig-worktree-remove.sh
+link claude/worktreeinclude ~/.claude/worktreeinclude
+# The skill ships with the binary, so it always matches the installed version.
+git twig skill > ~/.claude/skills/git-twig/SKILL.md
+# Merge the hooks into settings.json, keeping everything else in it.
+settings=~/.claude/settings.json
+[ -s "$settings" ] || echo '{}' > "$settings"
+jq '.hooks.WorktreeCreate = [{"hooks": [{"type": "command", "command": "~/.claude/hooks/twig-worktree-create.sh", "timeout": 300}]}]
+  | .hooks.WorktreeRemove = [{"hooks": [{"type": "command", "command": "~/.claude/hooks/twig-worktree-remove.sh", "timeout": 120}]}]' \
+  "$settings" > "$settings.tmp"
+if cmp -s "$settings" "$settings.tmp"; then
+  rm "$settings.tmp"
+else
+  cp "$settings" "$settings.bak"
+  mv "$settings.tmp" "$settings"
+  echo "  ✓ Added worktree hooks to $settings (previous copy: $settings.bak)"
 fi
 
 # Optional machine name for the prompt, stored in the gitignored private_keys.

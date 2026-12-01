@@ -19,6 +19,8 @@ brew "nvm"                        # Node versions
 brew "uv"                         # Python versions and packages for projects
 brew "openssl@3"                  # build flags in zshrc (LDFLAGS/CPPFLAGS)
 brew "poppler"                    # PDF tools: pdftotext, pdftoppm
+tap "leostera/git-twig", "https://github.com/leostera/git-twig"
+brew "leostera/git-twig/git-twig" # copy-on-write git worktrees (Claude Code worktree hooks)
 
 # Everyday tools and apps
 brew "gh"                         # GitHub CLI

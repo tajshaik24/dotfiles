@@ -18,6 +18,9 @@ One `install.sh` links the config files, installs the Homebrew packages and buil
   1Password, Notion Calendar and OrbStack. Other apps you install yourself.
 - **Claude Code and Rex** — Claude Code from Anthropic's installer, so it updates itself,
   and Rex's skill and hook so Rex can resume Claude chats after a restart.
+- **Claude Code worktrees on Twig** — [git-twig](https://twig.leostera.dev) makes every
+  worktree Claude Code creates a copy-on-write clone, with `node_modules` and anything in
+  `.worktreeinclude` cloned in too, and uncommitted work stashed before a worktree is removed.
 - **Antigravity IDE** — if you've installed it, its settings and extensions are kept in
   the repo.
 - **tmux and vim** — prefix `Ctrl+Q`, mouse, vi copy mode and Solarized colors.
@@ -54,7 +57,12 @@ Agents installing this should follow [AGENTS.md](AGENTS.md).
 6. If Rex is installed, runs `rex skill setup --agent claude`: Rex's skill, plus the Claude
    Code hook that lets Rex resume Claude chats after a restart
    ([Session Restore](https://www.superlogical.com/rex/docs/features/session-restore)).
-7. Optionally asks for a machine name to show in the prompt.
+7. Sets up Claude Code worktrees on Twig (`git-twig` comes from the Brewfile):
+   - links the hooks in `claude/hooks/` and `claude/worktreeinclude` into `~/.claude/`,
+   - writes Twig's skill to `~/.claude/skills/git-twig/SKILL.md` with `git twig skill`,
+   - adds `WorktreeCreate` and `WorktreeRemove` hooks to `~/.claude/settings.json`, keeping
+     the rest of the file (the previous copy is saved as `settings.json.bak`).
+8. Optionally asks for a machine name to show in the prompt.
 
 ## Updates
 
@@ -119,6 +127,25 @@ aliases, the full command shows on screen and in history.
   loads before the repo's prompt, aliases and tcomp abbreviations, so the repo's definitions
   win if a name is defined in both.
 
+## Claude Code worktrees
+
+Claude Code creates worktrees for `claude --worktree`, `EnterWorktree` and subagents with
+worktree isolation. With the hooks installed, each one is made by `git twig new`, so
+unchanged files share disk blocks with the main checkout on APFS. Layout is Claude Code's
+default: `<repo>/.claude/worktrees/<name>` on branch `worktree-<name>`.
+
+- **Settings honored** — `worktree.baseRef` (`fresh` branches from `origin`'s default
+  branch, `head` from your current commit), `worktree.sparsePaths` (sparse checkouts use
+  plain Git) and `worktree.symlinkDirectories`, from user, project and local settings.
+- **Copied files** — gitignored files matching the repo's `.worktreeinclude` or
+  `~/.claude/worktreeinclude` (linked to `claude/worktreeinclude`: `node_modules/`) are
+  cloned in copy-on-write, so they cost almost no space. Add `.env` to a repo's
+  `.worktreeinclude` to bring it along.
+- **Removal** — uncommitted and untracked work is saved with `git stash push -u` first
+  (`git stash list` shows it, named after the worktree), then `git twig remove` runs. The
+  `worktree-<name>` branch is deleted only if it's fully merged.
+- If `git-twig` is missing, the hooks fall back to `git worktree`.
+
 ## Notes
 
 - **Conda** — the prompt shows the active env itself. Run
@@ -128,7 +155,8 @@ aliases, the full command shows on screen and in history.
   changing a setting in the IDE edits the repo; commit it. To keep a new extension, add a
   `vscode "publisher.name"` line to `antigravity/Brewfile`.
 - **Uninstall** — `./uninstall.sh` removes the links (including the IDE's `settings.json`)
-  and `~/.local/bin/tcomp`. Homebrew packages, IDE extensions, Claude Code and tcomp
+  and `~/.local/bin/tcomp`, and takes the worktree hooks out of `~/.claude/settings.json`.
+  Homebrew packages, IDE extensions, Claude Code and tcomp
   history are kept.
 
 ## Layout
@@ -147,6 +175,7 @@ aliases, the full command shows on screen and in history.
 | `tcomp/` | tcomp source, zsh script, abbreviations and tests ([details](tcomp/README.md)) |
 | `Brewfile` | What the shell setup needs, dev tools, and 1Password, Notion Calendar and OrbStack |
 | `antigravity/` | Antigravity IDE `settings.json` and a Brewfile of its extensions |
+| `claude/` | Claude Code worktree hooks for Twig, and the global `worktreeinclude` |
 | `install.sh` / `uninstall.sh` | Set up / remove everything above |
 | `AGENTS.md` / `CLAUDE.md` | How agents install this repo and the rules for changing it |
 | `docs/icon.svg` | The icon above |

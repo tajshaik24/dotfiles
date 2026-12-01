@@ -6,13 +6,15 @@ These dotfiles set up a Mac: zsh, prompt, tmux, vim, tcomp, Rex, Claude Code and
 
 1. **Homebrew** must be installed first. Its installer needs the user's password, so if `brew` is missing, ask the user to install it from https://brew.sh.
 2. **Clone** to `~/Developer/dotfiles` (the `sync_dotfiles` function assumes that path). HTTPS works without a GitHub key: `git clone https://github.com/tajshaik24/dotfiles.git ~/Developer/dotfiles`.
-3. **Run it non-interactively:** `./install.sh < /dev/null`. It links config files, installs `Brewfile` (shell tools, dev tools, 1Password, Notion Calendar, OrbStack), sets up Antigravity IDE if it's installed, builds tcomp, installs Claude Code if missing, and sets up Rex if it's installed. Rex isn't in Homebrew; the user installs it from https://www.superlogical.com/rex. Without a terminal it skips the machine-name question. To set that name, put `export PROMPT_HOSTNAME=...` in `.zsh_prompt/private_keys` (gitignored, mode 600). It takes several minutes; allow a long timeout.
+3. **Run it non-interactively:** `./install.sh < /dev/null`. It links config files, installs `Brewfile` (shell tools, dev tools, 1Password, Notion Calendar, OrbStack), sets up Antigravity IDE if it's installed, builds tcomp, installs Claude Code if missing, sets up Rex if it's installed, and routes Claude Code worktrees through Twig (`git-twig` from the Brewfile; hooks in `claude/`, merged into `~/.claude/settings.json`). Rex isn't in Homebrew; the user installs it from https://www.superlogical.com/rex. Without a terminal it skips the machine-name question. To set that name, put `export PROMPT_HOSTNAME=...` in `.zsh_prompt/private_keys` (gitignored, mode 600). It takes several minutes; allow a long timeout.
 4. **Verify:**
    ```bash
    brew bundle check --file=Brewfile
    brew bundle check --file=antigravity/Brewfile   # only if Antigravity IDE is installed
    ls -l ~/.zshrc ~/.zsh_prompt ~/.tmux.conf ~/.vimrc   # links into this repo
    zsh -ic 'type _tcomp_complete && claude --version'
+   git twig --version && ls -l ~/.claude/hooks/twig-worktree-*.sh ~/.claude/worktreeinclude
+   jq -e '.hooks.WorktreeCreate and .hooks.WorktreeRemove' ~/.claude/settings.json
    ```
 
 `install.sh` is safe to re-run and only adds things. If it fails, fix the cause and run it again.

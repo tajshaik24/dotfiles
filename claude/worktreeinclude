@@ -1,0 +1,3 @@
+# Global .worktreeinclude for Claude Code worktrees (applied in every repo, on top of a repo's own .worktreeinclude).
+# Only gitignored files matching these patterns are copied, as APFS copy-on-write clones.
+node_modules/
