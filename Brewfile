@@ -21,6 +21,8 @@ brew "openssl@3"                  # build flags in zshrc (LDFLAGS/CPPFLAGS)
 brew "poppler"                    # PDF tools: pdftotext, pdftoppm
 tap "leostera/git-twig", "https://github.com/leostera/git-twig"
 brew "leostera/git-twig/git-twig" # copy-on-write git worktrees (Claude Code worktree hooks)
+tap "leostera/cargo-gc", "https://github.com/leostera/cargo-gc"
+brew "leostera/cargo-gc/cargo-gc" # keeps Cargo's target/ small (Claude Code runs cargo through it)
 
 # Everyday tools and apps
 brew "gh"                         # GitHub CLI

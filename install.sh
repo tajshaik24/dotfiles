@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Install these dotfiles: link config files into $HOME, install the Homebrew
-# packages in Brewfile, build tcomp, and install Claude Code if missing. Safe
+# packages in Brewfile, build tcomp, install Claude Code if missing, and set up
+# its Twig worktree and cargo-gc hooks. Safe
 # to run repeatedly, on a personal Mac or a work laptop.
 set -euo pipefail
 
@@ -133,24 +134,47 @@ if ! git twig --version >/dev/null 2>&1; then
   echo "❌ git-twig is missing after brew bundle. Run: brew install leostera/git-twig/git-twig" >&2
   exit 1
 fi
-mkdir -p ~/.claude/hooks ~/.claude/skills/git-twig
+mkdir -p ~/.claude/hooks ~/.claude/logs
 link claude/hooks/twig-worktree-create.sh ~/.claude/hooks/twig-worktree-create.sh
 link claude/hooks/twig-worktree-remove.sh ~/.claude/hooks/twig-worktree-remove.sh
 link claude/worktreeinclude ~/.claude/worktreeinclude
-# The skill ships with the binary, so it always matches the installed version.
-git twig skill > ~/.claude/skills/git-twig/SKILL.md
-# Merge the hooks into settings.json, keeping everything else in it.
+
+# Cargo through cargo-gc (from the Brewfile), so target/ stays near the size of
+# a clean build: a global CLAUDE.md rule, plus a hook that turns away a plain
+# `cargo build`/`test`/`clippy`/... and hands back the `cargo gc` form.
+echo "🦀 Setting up cargo-gc for Claude Code..."
+link claude/hooks/cargo-gc-rewrite.py ~/.claude/hooks/cargo-gc-rewrite.py
+rules=~/.claude/CLAUDE.md
+if ! grep -qs 'cargo gc' "$rules"; then
+  if [ -s "$rules" ]; then echo >> "$rules"; else echo '# Global rules' > "$rules"; fi
+  echo 'Run Cargo through cargo gc: `cargo gc build`, `cargo gc test`, `cargo gc clippy`, and so on.' >> "$rules"
+  echo "  ✓ Added the cargo gc rule to $rules"
+fi
+
+# Keeps git-twig and cargo-gc upgraded and their skills current, at most once a
+# day, from a SessionStart hook. Run now to write both skills.
+link claude/hooks/refresh-agent-tools.sh ~/.claude/hooks/refresh-agent-tools.sh
+~/.claude/hooks/refresh-agent-tools.sh --force >> ~/.claude/logs/refresh-agent-tools.log 2>&1 ||
+  echo "⚠️  Couldn't refresh the git-twig and cargo-gc skills; see ~/.claude/logs/refresh-agent-tools.log" >&2
+
+# Merge the hooks into settings.json, keeping everything else in it. Earlier
+# copies of ours are dropped first, so re-running doesn't add duplicates.
 settings=~/.claude/settings.json
 [ -s "$settings" ] || echo '{}' > "$settings"
-jq '.hooks.WorktreeCreate = [{"hooks": [{"type": "command", "command": "~/.claude/hooks/twig-worktree-create.sh", "timeout": 300}]}]
-  | .hooks.WorktreeRemove = [{"hooks": [{"type": "command", "command": "~/.claude/hooks/twig-worktree-remove.sh", "timeout": 120}]}]' \
+jq 'def without($name): (. // []) | map(.hooks |= map(select(.command | contains($name) | not))) | map(select(.hooks != []));
+  .hooks.WorktreeCreate = [{"hooks": [{"type": "command", "command": "~/.claude/hooks/twig-worktree-create.sh", "timeout": 300}]}]
+  | .hooks.WorktreeRemove = [{"hooks": [{"type": "command", "command": "~/.claude/hooks/twig-worktree-remove.sh", "timeout": 120}]}]
+  | .hooks.PreToolUse = (.hooks.PreToolUse | without("cargo-gc-rewrite"))
+      + [{"matcher": "Bash", "hooks": [{"type": "command", "command": "~/.claude/hooks/cargo-gc-rewrite.py", "timeout": 10}]}]
+  | .hooks.SessionStart = (.hooks.SessionStart | without("refresh-agent-tools"))
+      + [{"hooks": [{"type": "command", "command": "nohup \"$HOME/.claude/hooks/refresh-agent-tools.sh\" </dev/null >>\"$HOME/.claude/logs/refresh-agent-tools.log\" 2>&1 &", "timeout": 5}]}]' \
   "$settings" > "$settings.tmp"
 if cmp -s "$settings" "$settings.tmp"; then
   rm "$settings.tmp"
 else
   cp "$settings" "$settings.bak"
   mv "$settings.tmp" "$settings"
-  echo "  ✓ Added worktree hooks to $settings (previous copy: $settings.bak)"
+  echo "  ✓ Added worktree, cargo-gc and refresh hooks to $settings (previous copy: $settings.bak)"
 fi
 
 # Optional machine name for the prompt, stored in the gitignored private_keys.
