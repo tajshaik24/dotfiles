@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Install these dotfiles: link config files into $HOME, install the Homebrew
 # packages in Brewfile, build tcomp, install Claude Code if missing, and set up
-# its Twig worktree and cargo-gc hooks. Safe
+# its Twig worktree hooks and cargo-gc rule. Safe
 # to run repeatedly, on a personal Mac or a work laptop.
 set -euo pipefail
 
@@ -142,10 +142,10 @@ link claude/worktreeinclude ~/.claude/worktreeinclude
 git twig skill > ~/.claude/skills/git-twig/SKILL.md
 
 # Cargo through cargo-gc (from the Brewfile), so target/ stays near the size of
-# a clean build: a global CLAUDE.md rule, plus a hook that turns away a plain
-# `cargo build`/`test`/`clippy`/... and hands back the `cargo gc` form.
+# a clean build: a global CLAUDE.md rule tells Claude Code to use it.
 echo "🦀 Setting up cargo-gc for Claude Code..."
-link claude/hooks/cargo-gc-rewrite.py ~/.claude/hooks/cargo-gc-rewrite.py
+# The cargo-gc hook was dropped; remove its link if an earlier install made one.
+[ -L ~/.claude/hooks/cargo-gc-rewrite.py ] && rm ~/.claude/hooks/cargo-gc-rewrite.py
 rules=~/.claude/CLAUDE.md
 if ! grep -qs 'cargo gc' "$rules"; then
   if [ -s "$rules" ]; then echo >> "$rules"; else echo '# Global rules' > "$rules"; fi
@@ -153,22 +153,22 @@ if ! grep -qs 'cargo gc' "$rules"; then
   echo "  ✓ Added the cargo gc rule to $rules"
 fi
 
-# Merge the hooks into settings.json, keeping everything else in it. Earlier
-# copies of ours are dropped first, so re-running doesn't add duplicates.
+# Merge the hooks into settings.json, keeping everything else in it. The old
+# cargo-gc hook is dropped, since its script is gone and it would fail.
 settings=~/.claude/settings.json
 [ -s "$settings" ] || echo '{}' > "$settings"
 jq 'def without($name): (. // []) | map(.hooks |= map(select(.command | contains($name) | not))) | map(select(.hooks != []));
   .hooks.WorktreeCreate = [{"hooks": [{"type": "command", "command": "~/.claude/hooks/twig-worktree-create.sh", "timeout": 300}]}]
   | .hooks.WorktreeRemove = [{"hooks": [{"type": "command", "command": "~/.claude/hooks/twig-worktree-remove.sh", "timeout": 120}]}]
   | .hooks.PreToolUse = (.hooks.PreToolUse | without("cargo-gc-rewrite"))
-      + [{"matcher": "Bash", "hooks": [{"type": "command", "command": "~/.claude/hooks/cargo-gc-rewrite.py", "timeout": 10}]}]' \
+  | if .hooks.PreToolUse == [] then del(.hooks.PreToolUse) else . end' \
   "$settings" > "$settings.tmp"
 if cmp -s "$settings" "$settings.tmp"; then
   rm "$settings.tmp"
 else
   cp "$settings" "$settings.bak"
   mv "$settings.tmp" "$settings"
-  echo "  ✓ Added worktree and cargo-gc hooks to $settings (previous copy: $settings.bak)"
+  echo "  ✓ Updated the worktree hooks in $settings (previous copy: $settings.bak)"
 fi
 
 # Optional machine name for the prompt, stored in the gitignored private_keys.

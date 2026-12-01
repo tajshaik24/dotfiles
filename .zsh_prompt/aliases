@@ -2,13 +2,18 @@
 # tcomp/abbr.tsv: they expand to the full command when you press Enter or Tab.
 # This file keeps what abbreviations can't do.
 
-# Stage all dotfile changes and show what would be committed.
+# Stage changes to tracked dotfiles and show what would be committed. New files
+# aren't staged: the repo is public, so add each one by name after checking it.
 sync_dotfiles() {
   (
     cd ~/Developer/dotfiles || return
-    git add -A
+    git add -u
     git status
     echo ""
+    if [ -n "$(git ls-files --others --exclude-standard)" ]; then
+      echo "New files aren't staged. Check each holds nothing private, then: git add <file>"
+      echo ""
+    fi
     echo "Ready to commit changes. Run:"
     echo "  cd ~/Developer/dotfiles"
     echo "  git commit -m 'your message'"

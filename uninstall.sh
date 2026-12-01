@@ -24,17 +24,16 @@ unlink_if_ours ~/Library/"Application Support/Antigravity IDE/User/settings.json
 unlink_if_ours ~/.claude/hooks/twig-worktree-create.sh
 unlink_if_ours ~/.claude/hooks/twig-worktree-remove.sh
 unlink_if_ours ~/.claude/worktreeinclude
-unlink_if_ours ~/.claude/hooks/cargo-gc-rewrite.py
 # Without their scripts our hooks would fail, so drop them too, leaving other
 # tools' hooks (such as Rex's) in place.
 settings=~/.claude/settings.json
-ours='twig-worktree-|cargo-gc-rewrite'
+ours='twig-worktree-'
 if [ -f "$settings" ] && jq -e --arg ours "$ours" '[.hooks[]?[]?.hooks[]?.command | test($ours)] | any' "$settings" >/dev/null 2>&1; then
   cp "$settings" "$settings.bak"
   jq --arg ours "$ours" '.hooks |= (map_values(map(.hooks |= map(select(.command | test($ours) | not)))
         | map(select(.hooks != []))) | with_entries(select(.value != [])))
       | if .hooks == {} then del(.hooks) else . end' "$settings.bak" > "$settings"
-  echo "  ✓ Removed worktree and cargo-gc hooks from $settings"
+  echo "  ✓ Removed the worktree hooks from $settings"
 fi
 if [ -x ~/.local/bin/tcomp ]; then
   rm ~/.local/bin/tcomp

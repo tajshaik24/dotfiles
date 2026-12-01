@@ -10,7 +10,11 @@ exec 3>&1 1>&2
 input=$(cat)
 name=$(jq -r '.name // empty' <<<"$input")
 cwd=$(jq -r '.cwd // empty' <<<"$input")
-[ -n "$name" ] || { echo "twig hook: missing name"; exit 1; }
+# The name becomes a path and a branch: plain names only, so it can't climb out
+# of .claude/worktrees (e.g. "../../x").
+case $name in
+  '' | .* | *[!A-Za-z0-9._-]*) echo "twig hook: unusable worktree name '$name'"; exit 1 ;;
+esac
 
 # Main repo root, even if cwd is inside a linked worktree.
 common=$(git -C "$cwd" rev-parse --path-format=absolute --git-common-dir)
@@ -51,8 +55,10 @@ else
   git -C "$root" worktree add -b "$branch" "$dest" "$base"
 fi
 
-# symlinkDirectories
+# symlinkDirectories. A repo's own settings can list these, so only plain paths
+# inside the repo are linked: no absolute paths and no ".." (e.g. "../../.ssh").
 while IFS= read -r d; do
+  case "/$d/" in //* | */../* | */./*) echo "twig hook: skipped symlinkDirectories entry '$d'"; continue ;; esac
   [ -n "$d" ] && [ -e "$root/$d" ] && [ ! -e "$dest/$d" ] || continue
   mkdir -p "$(dirname "$dest/$d")" && ln -s "$root/$d" "$dest/$d" && echo "twig hook: symlinked $d"
 done < <(jq -r '.symlinkDirectories // [] | .[]' <<<"$wt")
