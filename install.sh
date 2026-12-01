@@ -134,10 +134,12 @@ if ! git twig --version >/dev/null 2>&1; then
   echo "❌ git-twig is missing after brew bundle. Run: brew install leostera/git-twig/git-twig" >&2
   exit 1
 fi
-mkdir -p ~/.claude/hooks ~/.claude/logs
+mkdir -p ~/.claude/hooks ~/.claude/skills/git-twig
 link claude/hooks/twig-worktree-create.sh ~/.claude/hooks/twig-worktree-create.sh
 link claude/hooks/twig-worktree-remove.sh ~/.claude/hooks/twig-worktree-remove.sh
 link claude/worktreeinclude ~/.claude/worktreeinclude
+# The skill ships with the binary, so it matches the installed version.
+git twig skill > ~/.claude/skills/git-twig/SKILL.md
 
 # Cargo through cargo-gc (from the Brewfile), so target/ stays near the size of
 # a clean build: a global CLAUDE.md rule, plus a hook that turns away a plain
@@ -151,11 +153,11 @@ if ! grep -qs 'cargo gc' "$rules"; then
   echo "  ✓ Added the cargo gc rule to $rules"
 fi
 
-# Keeps git-twig and cargo-gc upgraded and their skills current, at most once a
-# day, from a SessionStart hook. Run now to write both skills.
-link claude/hooks/refresh-agent-tools.sh ~/.claude/hooks/refresh-agent-tools.sh
-~/.claude/hooks/refresh-agent-tools.sh --force >> ~/.claude/logs/refresh-agent-tools.log 2>&1 ||
-  echo "⚠️  Couldn't refresh the git-twig and cargo-gc skills; see ~/.claude/logs/refresh-agent-tools.log" >&2
+# Earlier installs had a daily refresh hook that also wrote a cargo-gc skill;
+# both are gone, so clear what they left behind.
+if [ -L ~/.claude/hooks/refresh-agent-tools.sh ]; then rm ~/.claude/hooks/refresh-agent-tools.sh; fi
+rm -rf ~/.claude/skills/cargo-gc
+rm -f ~/.claude/state/refresh-agent-tools.stamp ~/.claude/state/*.SKILL.md
 
 # Merge the hooks into settings.json, keeping everything else in it. Earlier
 # copies of ours are dropped first, so re-running doesn't add duplicates.
@@ -166,15 +168,15 @@ jq 'def without($name): (. // []) | map(.hooks |= map(select(.command | contains
   | .hooks.WorktreeRemove = [{"hooks": [{"type": "command", "command": "~/.claude/hooks/twig-worktree-remove.sh", "timeout": 120}]}]
   | .hooks.PreToolUse = (.hooks.PreToolUse | without("cargo-gc-rewrite"))
       + [{"matcher": "Bash", "hooks": [{"type": "command", "command": "~/.claude/hooks/cargo-gc-rewrite.py", "timeout": 10}]}]
-  | .hooks.SessionStart = (.hooks.SessionStart | without("refresh-agent-tools"))
-      + [{"hooks": [{"type": "command", "command": "nohup \"$HOME/.claude/hooks/refresh-agent-tools.sh\" </dev/null >>\"$HOME/.claude/logs/refresh-agent-tools.log\" 2>&1 &", "timeout": 5}]}]' \
+  | if .hooks.SessionStart then .hooks.SessionStart |= without("refresh-agent-tools") else . end
+  | if .hooks.SessionStart == [] then del(.hooks.SessionStart) else . end' \
   "$settings" > "$settings.tmp"
 if cmp -s "$settings" "$settings.tmp"; then
   rm "$settings.tmp"
 else
   cp "$settings" "$settings.bak"
   mv "$settings.tmp" "$settings"
-  echo "  ✓ Added worktree, cargo-gc and refresh hooks to $settings (previous copy: $settings.bak)"
+  echo "  ✓ Added worktree and cargo-gc hooks to $settings (previous copy: $settings.bak)"
 fi
 
 # Optional machine name for the prompt, stored in the gitignored private_keys.

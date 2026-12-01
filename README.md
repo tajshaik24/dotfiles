@@ -62,19 +62,16 @@ Agents installing this should follow [AGENTS.md](AGENTS.md).
    ([Session Restore](https://www.superlogical.com/rex/docs/features/session-restore)).
 7. Sets up Claude Code worktrees on Twig (`git-twig` comes from the Brewfile):
    - links the hooks in `claude/hooks/` and `claude/worktreeinclude` into `~/.claude/`,
+   - writes Twig's skill to `~/.claude/skills/git-twig/SKILL.md` with `git twig skill`,
    - adds `WorktreeCreate` and `WorktreeRemove` hooks to `~/.claude/settings.json`.
 8. Sets up cargo-gc for Claude Code (`cargo-gc` comes from the Brewfile):
    - adds "Run Cargo through cargo gc" to `~/.claude/CLAUDE.md` if it isn't there,
    - links `claude/hooks/cargo-gc-rewrite.py` into `~/.claude/hooks/` and adds it as a
      `PreToolUse` hook on Bash.
-9. Links `claude/hooks/refresh-agent-tools.sh` into `~/.claude/hooks/`, runs it, and adds
-   it as a `SessionStart` hook. At most once a day it upgrades git-twig and cargo-gc and
-   rewrites their skills in `~/.claude/skills/` (Twig's from `git twig skill`, cargo-gc's
-   from its `llms.txt`). Log: `~/.claude/logs/refresh-agent-tools.log`.
 
    Hooks are merged into `~/.claude/settings.json`, keeping the rest of the file and other
    tools' hooks; the previous copy is saved as `settings.json.bak`.
-10. Optionally asks for a machine name to show in the prompt.
+9. Optionally asks for a machine name to show in the prompt.
 
 ## Updates
 
@@ -167,8 +164,8 @@ default: `<repo>/.claude/worktrees/<name>` on branch `worktree-<name>`.
   changing a setting in the IDE edits the repo; commit it. To keep a new extension, add a
   `vscode "publisher.name"` line to `antigravity/Brewfile`.
 - **Uninstall** — `./uninstall.sh` removes the links (including the IDE's `settings.json`)
-  and `~/.local/bin/tcomp`, and takes the worktree, cargo-gc and refresh hooks out of
-  `~/.claude/settings.json`. The `CLAUDE.md` rule and the skills stay.
+  and `~/.local/bin/tcomp`, and takes the worktree and cargo-gc hooks out of
+  `~/.claude/settings.json`. The `CLAUDE.md` rule and the Twig skill stay.
   Homebrew packages, IDE extensions, Claude Code and tcomp
   history are kept.
 
@@ -188,7 +185,7 @@ default: `<repo>/.claude/worktrees/<name>` on branch `worktree-<name>`.
 | `tcomp/` | tcomp source, zsh script, abbreviations and tests ([details](tcomp/README.md)) |
 | `Brewfile` | What the shell setup needs, dev tools, and 1Password, Notion Calendar and OrbStack |
 | `antigravity/` | Antigravity IDE `settings.json` and a Brewfile of its extensions |
-| `claude/` | Claude Code hooks: Twig worktrees, cargo-gc, the daily tool refresh; and the global `worktreeinclude` |
+| `claude/` | Claude Code hooks: Twig worktrees and cargo-gc; and the global `worktreeinclude` |
 | `install.sh` / `uninstall.sh` | Set up / remove everything above |
 | `AGENTS.md` / `CLAUDE.md` | How agents install this repo and the rules for changing it |
 | `docs/icon.svg` | The icon above |

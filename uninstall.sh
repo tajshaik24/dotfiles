@@ -35,7 +35,7 @@ if [ -f "$settings" ] && jq -e --arg ours "$ours" '[.hooks[]?[]?.hooks[]?.comman
   jq --arg ours "$ours" '.hooks |= (map_values(map(.hooks |= map(select(.command | test($ours) | not)))
         | map(select(.hooks != []))) | with_entries(select(.value != [])))
       | if .hooks == {} then del(.hooks) else . end' "$settings.bak" > "$settings"
-  echo "  ✓ Removed worktree, cargo-gc and refresh hooks from $settings"
+  echo "  ✓ Removed worktree and cargo-gc hooks from $settings"
 fi
 if [ -x ~/.local/bin/tcomp ]; then
   rm ~/.local/bin/tcomp
