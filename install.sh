@@ -57,13 +57,14 @@ echo "📦 Installing Homebrew packages..."
 # Homebrew won't load formulae from third-party taps until each is trusted.
 # Trust exactly the user/tap/formula entries listed in the Brewfile.
 # Taps hosted at a custom URL (tap "user/name", "url") are added first.
+tapped() { [ -d "$HOMEBREW_REPOSITORY/Library/Taps/${1%/*}/homebrew-${1#*/}" ]; }
 sed -n 's/^tap "\([^"]*\)", *"\([^"]*\)".*/\1 \2/p' "$DOTFILES_DIR/Brewfile" |
   while read -r tap url; do
-    brew tap "$tap" "$url" >/dev/null
+    tapped "$tap" || brew tap "$tap" "$url" >/dev/null
   done
 sed -n 's/^brew "\([^"/]*\/[^"/]*\/[^"]*\)".*/\1/p' "$DOTFILES_DIR/Brewfile" |
   while read -r formula; do
-    brew tap "${formula%/*}" >/dev/null
+    tapped "${formula%/*}" || brew tap "${formula%/*}" >/dev/null
     brew trust --formula "$formula" >/dev/null
   done
 brew bundle --quiet --file="$DOTFILES_DIR/Brewfile"
@@ -101,8 +102,16 @@ elif [ -x "$ide_cli" ]; then
   done
 fi
 
-echo "🦀 Building tcomp..."
-cargo install --quiet --locked --force --path "$DOTFILES_DIR/tcomp" --root "$HOME/.local"
+# Rebuild tcomp only when something that goes into it is newer than the binary.
+tcomp_bin="$HOME/.local/bin/tcomp"
+if [ -x "$tcomp_bin" ] && [ -z "$(cd "$DOTFILES_DIR/tcomp" &&
+  find src shell Cargo.toml Cargo.lock abbr.tsv tcomp.zsh tcomp.bash tcomp.fish -type f -newer "$tcomp_bin")" ]; then
+  echo "🦀 tcomp is up to date"
+else
+  echo "🦀 Building tcomp..."
+  cargo install --quiet --locked --force --path "$DOTFILES_DIR/tcomp" --root "$HOME/.local"
+  touch "$tcomp_bin"
+fi
 mkdir -p "$TCOMP_DIR"
 link tcomp/abbr.tsv "$TCOMP_DIR/abbr.tsv"
 if [ ! -f "$TCOMP_DIR/commands.txt" ]; then

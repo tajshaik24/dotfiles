@@ -1,168 +1,76 @@
-# Git prompt helpers, adapted from oh-my-zsh lib/git.zsh (MIT License,
-# https://github.com/ohmyzsh/ohmyzsh).
-#
-# The git prompt's git commands are read-only and should not interfere with
-# other processes. This environment variable is equivalent to running with `git
-# --no-optional-locks`, but falls back gracefully for older versions of git.
-# See git(1) for and git-status(1) for a description of that flag.
-#
-# We wrap in a local function instead of exporting the variable directly in
-# order to avoid interfering with manually-run git commands by the user.
-function __git_prompt_git() {
-  GIT_OPTIONAL_LOCKS=0 command git "$@"
+# Git state for the prompt, read with a single `git status` before each prompt.
+
+# Read-only: never take git's optional locks, so other git commands aren't blocked.
+__git_prompt_git() {
+  GIT_OPTIONAL_LOCKS=0 command git "$@" 2>/dev/null
 }
 
-# Checks if working tree is dirty
-function parse_git_dirty() {
-  local STATUS
-  local -a FLAGS
-  FLAGS=('--porcelain')
-  if [[ "$(__git_prompt_git config --get oh-my-zsh.hide-dirty)" != "1" ]]; then
-    if [[ "${DISABLE_UNTRACKED_FILES_DIRTY:-}" == "true" ]]; then
-      FLAGS+='--untracked-files=no'
-    fi
-    case "${GIT_STATUS_IGNORE_SUBMODULES:-}" in
-      git)
-        # let git decide (this respects per-repo config in .gitmodules)
-        ;;
-      *)
-        # if unset: ignore dirty submodules
-        # other values are passed to --ignore-submodules
-        FLAGS+="--ignore-submodules=${GIT_STATUS_IGNORE_SUBMODULES:-dirty}"
-        ;;
+typeset -gA _git_prompt_shas   # full commit ID -> short one, so each is looked up once
+
+# Sets, for zsh_theme:
+#   GIT_PROMPT_DIRTY   changes in the working tree or index
+#   GIT_PROMPT_AHEAD   commits that origin's copy of this branch doesn't have
+#   GIT_PROMPT_BRANCH  branch, or the short SHA when detached
+#   GIT_PROMPT_SHA     short SHA
+#   GIT_PROMPT_STATUS  which kinds of change there are
+git_prompt_update() {
+  emulate -L zsh
+  typeset -g GIT_PROMPT_DIRTY='' GIT_PROMPT_AHEAD='' GIT_PROMPT_BRANCH='' GIT_PROMPT_SHA='' GIT_PROMPT_STATUS=''
+  local out line oid='' branch='' upstream='' sha=''
+  local -i ahead=0
+  local -A seen
+
+  if ! out=$(__git_prompt_git status --porcelain=v2 --branch); then
+    # Not a repo, or one without a working tree (bare, or inside .git).
+    oid=$(__git_prompt_git rev-parse --verify HEAD) || return 0
+    branch=$(__git_prompt_git symbolic-ref --short HEAD) || branch='(detached)'
+  fi
+
+  for line in ${(f)out}; do
+    case $line in
+      ('# branch.oid '*) oid=${line#\# branch.oid } ;;
+      ('# branch.head '*) branch=${line#\# branch.head } ;;
+      ('# branch.upstream '*) upstream=${line#\# branch.upstream } ;;
+      ('# branch.ab '*) ahead=${${line#\# branch.ab +}%% *} ;;
+      ('#'*) ;;
+      (*)
+        # A submodule with changes only inside it doesn't make this repo dirty.
+        [[ $line == '1 .M S.'* ]] || GIT_PROMPT_DIRTY=$ZSH_THEME_GIT_PROMPT_DIRTY
+        case $line in
+          ('? '*) seen[UNTRACKED]=1 ;;
+          ([12]' '[AM]'. '*) seen[ADDED]=1 ;;
+          ([12]' '([.AM]M|.T)' '*) seen[MODIFIED]=1 ;;
+          ([12]' R. '*) seen[RENAMED]=1 ;;
+          ([12]' '(.D|D.)' '*) seen[DELETED]=1 ;;
+          ('u UU '*) seen[UNMERGED]=1 ;;
+        esac ;;
     esac
-    STATUS=$(__git_prompt_git status ${FLAGS} 2> /dev/null | tail -1)
+  done
+
+  if [[ $oid == [0-9a-f]* ]]; then
+    sha=${_git_prompt_shas[$oid]}
+    if [[ -z $sha ]]; then
+      sha=$(__git_prompt_git rev-parse --short $oid)
+      _git_prompt_shas[$oid]=$sha
+    fi
+    GIT_PROMPT_SHA=$ZSH_THEME_GIT_PROMPT_SHA_BEFORE$sha$ZSH_THEME_GIT_PROMPT_SHA_AFTER
   fi
-  if [[ -n $STATUS ]]; then
-    echo "$ZSH_THEME_GIT_PROMPT_DIRTY"
+
+  if [[ $branch == '(detached)' ]]; then
+    GIT_PROMPT_BRANCH=$sha
   else
-    echo "$ZSH_THEME_GIT_PROMPT_CLEAN"
-  fi
-}
-
-# Outputs the name of the current branch
-# Usage example: git pull origin $(git_current_branch)
-# Using '--quiet' with 'symbolic-ref' will not cause a fatal error (128) if
-# it's not a symbolic ref, but in a Git repo.
-function git_current_branch() {
-  local ref
-  ref=$(__git_prompt_git symbolic-ref --quiet HEAD 2> /dev/null)
-  local ret=$?
-  if [[ $ret != 0 ]]; then
-    [[ $ret == 128 ]] && return  # no git repo.
-    ref=$(__git_prompt_git rev-parse --short HEAD 2> /dev/null) || return
-  fi
-  echo ${ref#refs/heads/}
-}
-
-
-# Outputs if current branch is ahead of remote
-function git_prompt_ahead() {
-  if [[ -n "$(__git_prompt_git rev-list origin/$(git_current_branch)..HEAD 2> /dev/null)" ]]; then
-    echo "$ZSH_THEME_GIT_PROMPT_AHEAD"
-  fi
-}
-
-# Formats prompt string for current git commit short SHA
-function git_prompt_short_sha() {
-  local SHA
-  SHA=$(__git_prompt_git rev-parse --short HEAD 2> /dev/null) && echo "$ZSH_THEME_GIT_PROMPT_SHA_BEFORE$SHA$ZSH_THEME_GIT_PROMPT_SHA_AFTER"
-}
-
-function git_prompt_status() {
-  [[ "$(__git_prompt_git config --get oh-my-zsh.hide-status 2>/dev/null)" = 1 ]] && return
-
-  # Maps a git status prefix to an internal constant
-  # This cannot use the prompt constants, as they may be empty
-  local -A prefix_constant_map
-  prefix_constant_map=(
-    '\?\? '     'UNTRACKED'
-    'A  '       'ADDED'
-    'M  '       'ADDED'
-    'MM '       'MODIFIED'
-    ' M '       'MODIFIED'
-    'AM '       'MODIFIED'
-    ' T '       'MODIFIED'
-    'R  '       'RENAMED'
-    ' D '       'DELETED'
-    'D  '       'DELETED'
-    'UU '       'UNMERGED'
-    'ahead'     'AHEAD'
-    'behind'    'BEHIND'
-    'diverged'  'DIVERGED'
-    'stashed'   'STASHED'
-  )
-
-  # Maps the internal constant to the prompt theme
-  local -A constant_prompt_map
-  constant_prompt_map=(
-    'UNTRACKED' "$ZSH_THEME_GIT_PROMPT_UNTRACKED"
-    'ADDED'     "$ZSH_THEME_GIT_PROMPT_ADDED"
-    'MODIFIED'  "$ZSH_THEME_GIT_PROMPT_MODIFIED"
-    'RENAMED'   "$ZSH_THEME_GIT_PROMPT_RENAMED"
-    'DELETED'   "$ZSH_THEME_GIT_PROMPT_DELETED"
-    'UNMERGED'  "$ZSH_THEME_GIT_PROMPT_UNMERGED"
-    'AHEAD'     "$ZSH_THEME_GIT_PROMPT_AHEAD"
-    'BEHIND'    "$ZSH_THEME_GIT_PROMPT_BEHIND"
-    'DIVERGED'  "$ZSH_THEME_GIT_PROMPT_DIVERGED"
-    'STASHED'   "$ZSH_THEME_GIT_PROMPT_STASHED"
-  )
-
-  # The order that the prompt displays should be added to the prompt
-  local status_constants
-  status_constants=(
-    UNTRACKED ADDED MODIFIED RENAMED DELETED
-    STASHED UNMERGED AHEAD BEHIND DIVERGED
-  )
-
-  local status_text="$(__git_prompt_git status --porcelain -b 2> /dev/null)"
-
-  # Don't continue on a catastrophic failure
-  if [[ $? -eq 128 ]]; then
-    return 1
-  fi
-
-  # A lookup table of each git status encountered
-  local -A statuses_seen
-
-  if __git_prompt_git rev-parse --verify refs/stash &>/dev/null; then
-    statuses_seen[STASHED]=1
-  fi
-
-  local status_lines
-  status_lines=("${(@f)${status_text}}")
-
-  # If the tracking line exists, get and parse it
-  if [[ "$status_lines[1]" =~ "^## [^ ]+ \[(.*)\]" ]]; then
-    local branch_statuses
-    branch_statuses=("${(@s/,/)match}")
-    for branch_status in $branch_statuses; do
-      if [[ ! $branch_status =~ "(behind|diverged|ahead) ([0-9]+)?" ]]; then
-        continue
-      fi
-      local last_parsed_status=$prefix_constant_map[$match[1]]
-      statuses_seen[$last_parsed_status]=$match[2]
-    done
-  fi
-
-  # For each status prefix, do a regex comparison
-  for status_prefix in ${(k)prefix_constant_map}; do
-    local status_constant="${prefix_constant_map[$status_prefix]}"
-    local status_regex=$'(^|\n)'"$status_prefix"
-
-    if [[ "$status_text" =~ $status_regex ]]; then
-      statuses_seen[$status_constant]=1
+    GIT_PROMPT_BRANCH=${branch//\%/%%}
+    if [[ $upstream == "origin/$branch" ]]; then
+      (( ahead )) && GIT_PROMPT_AHEAD=$ZSH_THEME_GIT_PROMPT_AHEAD
+    elif [[ -n $sha && -n $(__git_prompt_git rev-list -n 1 "origin/$branch..HEAD" --) ]]; then
+      GIT_PROMPT_AHEAD=$ZSH_THEME_GIT_PROMPT_AHEAD   # tracks something else, or nothing
     fi
-  done
+  fi
 
-  # Display the seen statuses in the order specified
-  local status_prompt
-  for status_constant in $status_constants; do
-    if (( ${+statuses_seen[$status_constant]} )); then
-      local next_display=$constant_prompt_map[$status_constant]
-      status_prompt="$next_display$status_prompt"
-    fi
+  (( ahead )) && seen[AHEAD]=1
+  local kind name
+  for kind in AHEAD UNMERGED DELETED RENAMED MODIFIED ADDED UNTRACKED; do
+    name=ZSH_THEME_GIT_PROMPT_$kind
+    (( ${+seen[$kind]} )) && GIT_PROMPT_STATUS+=${(P)name}
   done
-
-  echo $status_prompt
 }

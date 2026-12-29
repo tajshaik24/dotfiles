@@ -54,7 +54,7 @@ Agents installing this should follow [AGENTS.md](AGENTS.md).
 3. If Antigravity IDE is installed: points `code` at it, links its `settings.json`, and
    installs the extensions in `antigravity/Brewfile`. Skips this step when all of that is
    already in place.
-4. Builds tcomp into `~/.local/bin`, links its abbreviations, and indexes your commands once.
+4. Builds tcomp into `~/.local/bin` if its source has changed, links its abbreviations, and indexes your commands once.
 5. If Claude Code isn't installed, installs it into `~/.local/bin` with
    [Anthropic's installer](https://claude.ai/install.sh). It updates itself from then on.
 6. If Rex is installed, runs `rex skill setup --agent claude`: Rex's skill, plus the Claude
@@ -183,7 +183,7 @@ default: `<repo>/.claude/worktrees/<name>` on branch `worktree-<name>`.
 | `zshrc` | PATH, completion, nvm, conda auto-detection, tcomp, syntax highlighting |
 | `.zsh_prompt/zsh_theme` | Prompt: user@host, path, git dirty/ahead state; branch, SHA and status on the right |
 | `.zsh_prompt/aliases` | `sync_dotfiles`, directory-stack options, `...` global aliases |
-| `.zsh_prompt/plugins/git` | Git prompt helpers (from oh-my-zsh) |
+| `.zsh_prompt/plugins/git` | Reads the git state the prompt shows, with one `git status` |
 | `.zsh_prompt/private_keys.example` | Template for secrets; copy to `private_keys` (gitignored) |
 | `.zshrc.local.example` | Template for per-machine settings in `~/.zshrc.local` (gitignored) |
 | `tmux.conf` | Prefix `Ctrl+Q`, mouse, vi copy mode, Solarized colors |

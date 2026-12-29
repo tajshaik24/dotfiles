@@ -16,11 +16,10 @@ WHITE_BOLD=$fg_bold[white]
 BLUE_BOLD=$fg_bold[blue]
 RESET_COLOR=$reset_color
 
-# Format for parse_git_dirty()
+# Git state, set by git_prompt_update (plugins/git). Uncommitted changes:
 ZSH_THEME_GIT_PROMPT_DIRTY=" %{$RED%}(*)"
-ZSH_THEME_GIT_PROMPT_CLEAN=""
 
-# Format for git_prompt_status()
+# Kinds of change
 ZSH_THEME_GIT_PROMPT_UNMERGED=" %{$RED%}unmerged"
 ZSH_THEME_GIT_PROMPT_DELETED=" %{$RED%}deleted"
 ZSH_THEME_GIT_PROMPT_RENAMED=" %{$YELLOW%}renamed"
@@ -28,10 +27,10 @@ ZSH_THEME_GIT_PROMPT_MODIFIED=" %{$YELLOW%}modified"
 ZSH_THEME_GIT_PROMPT_ADDED=" %{$GREEN%}added"
 ZSH_THEME_GIT_PROMPT_UNTRACKED=" %{$WHITE%}untracked"
 
-# Format for git_prompt_ahead()
+# Commits not on origin
 ZSH_THEME_GIT_PROMPT_AHEAD=" %{$RED%}(!)"
 
-# Format for git_prompt_short_sha()
+# Around the short SHA
 ZSH_THEME_GIT_PROMPT_SHA_BEFORE=" %{$WHITE%}[%{$YELLOW%}"
 ZSH_THEME_GIT_PROMPT_SHA_AFTER="%{$WHITE%}]"
 
@@ -45,15 +44,16 @@ precmd_conda_info() {
   fi
 }
 
-# Run the previously defined function before each prompt
+# Refresh both before each prompt
 autoload -Uz add-zsh-hook
 add-zsh-hook precmd precmd_conda_info
+add-zsh-hook precmd git_prompt_update
 
 # Allow substitutions and expansions in the prompt
 setopt prompt_subst
 
 # Prompt format
 PROMPT='
-$CONDA_ENV%{$GREEN_BOLD%}%n@${PROMPT_HOSTNAME:-%m}%{$WHITE%}:%{$YELLOW%}%~%u$(parse_git_dirty)$(git_prompt_ahead)%{$RESET_COLOR%}
+$CONDA_ENV%{$GREEN_BOLD%}%n@${PROMPT_HOSTNAME:-%m}%{$WHITE%}:%{$YELLOW%}%~%u$GIT_PROMPT_DIRTY$GIT_PROMPT_AHEAD%{$RESET_COLOR%}
 %{$BLUE%}>%{$RESET_COLOR%} '
-RPROMPT='%{$GREEN_BOLD%}$(git_current_branch)$(git_prompt_short_sha)$(git_prompt_status)%{$RESET_COLOR%}'
+RPROMPT='%{$GREEN_BOLD%}$GIT_PROMPT_BRANCH$GIT_PROMPT_SHA$GIT_PROMPT_STATUS%{$RESET_COLOR%}'

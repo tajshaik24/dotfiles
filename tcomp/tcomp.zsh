@@ -31,7 +31,11 @@ typeset -gA _tcomp_abbr
 typeset -g _tcomp_abbr_file="$HOME/.config/tcomp/abbr.tsv" _tcomp_abbr_stamp=''
 typeset -gi _tcomp_hist_mode=0 _tcomp_hist_max=20 _tcomp_search_mode=0 _tcomp_hist_first=1
 
+# Read when first needed, not at startup: the log only grows.
+typeset -gi _tcomp_usage_loaded=0
 _tcomp_load_usage() {
+  (( _tcomp_usage_loaded )) && return
+  _tcomp_usage_loaded=1
   local kind context label key weight line
   local file="$HOME/.config/tcomp/usage.log"
   [[ -r $file ]] || return
@@ -46,14 +50,14 @@ _tcomp_load_usage() {
     _tcomp_usage[$key]=$(( ${_tcomp_usage[$key]:-0} + weight ))
   done
 }
-_tcomp_load_usage
 
 _tcomp_record() {
   local kind=$1 context=$2 label=$3 key weight=1
   [[ -n $label && $context != *$'\n'* && $context != *$'\r'* && $context != *$'\x1f'* \
     && $label != *$'\n'* && $label != *$'\r'* && $label != *$'\x1f'* ]] || return
   local file="$HOME/.config/tcomp/usage.log"
-  # ponytail: append-only log; compact it if startup parsing becomes slow.
+  _tcomp_load_usage   # before adding to the file, so this isn't counted twice
+  # ponytail: append-only log; compact it if reading it becomes slow.
   (umask 077; mkdir -p -- "${file:h}" && printf '%s\x1f%s\x1f%s\n' "$kind" "$context" "$label" >> "$file") || return
   key="$context"$'\x1f'"$label"
   [[ $kind == C ]] && weight=3
@@ -626,6 +630,7 @@ _tcomp_gather() {
 
 # Orders _tcomp_hits by usage (uses the caller's original_buffer/original_cursor).
 _tcomp_rank_hits() {
+  _tcomp_load_usage
   local -a subcommands flags
   local record label typed_prefix=${original_buffer[$((_tcomp_start + 1)),$original_cursor]}
   for record in "${_tcomp_hits[@]}"; do

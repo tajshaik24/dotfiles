@@ -134,6 +134,8 @@ conda_startup() {
     activate="$(unset ${(k)parameters[(I)CONDA_*]}; PATH=/usr/bin:/bin "$1" shell.posix activate base)" || return
     activate=${(F)${(f)activate}:#(export PATH=*|PS1=*)}
     hook=${hook/$'\n'"conda activate 'base'"/$'\n'"if [[ -z \$CONDA_PREFIX ]]; then"$'\n'"$activate"$'\n'fi}
+    # Skips the hook's own first-run PATH step, which starts two processes.
+    hook='export CONDA_SHLVL=${CONDA_SHLVL:-0}'$'\n'$hook
     hook+=$'\n''path=("$CONDA_PREFIX/bin" "$_CONDA_ROOT/condabin" $path)'
   fi
   print -r -- "$hook"
