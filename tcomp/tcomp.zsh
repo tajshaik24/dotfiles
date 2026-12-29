@@ -861,15 +861,19 @@ _tcomp_enter_takes_highlight() {
 }
 
 _tcomp_accept_line() {
+  # Enter in the history menu or Ctrl+R puts the command on the line; a second Enter runs it.
+  if _tcomp_in_hist; then
+    _tcomp_choose
+    return
+  fi
   if (( _tcomp_search_mode )); then
-    # Enter in Ctrl+R puts the command on the line; a second Enter runs it.
     _tcomp_refresh_stale
     if (( _tcomp_search_mode && $#_tcomp_hits )); then
       _tcomp_choose
       return
     fi
   fi
-  if (( ! _tcomp_search_mode )) && ! _tcomp_in_hist && _tcomp_enter_takes_highlight; then
+  if (( ! _tcomp_search_mode )) && _tcomp_enter_takes_highlight; then
     # Completion menu: put the highlighted item on the line, then run it below.
     local record=${_tcomp_hits[_tcomp_selected]} rest insert prefix
     rest=${record#*$'\t'}; insert=${rest%%$'\t'*}
@@ -885,13 +889,7 @@ _tcomp_accept_line() {
     fi
     CURSOR=${#BUFFER}
   fi
-  if _tcomp_in_hist; then
-    # Enter in the history menu runs the highlighted command, like Up + Enter.
-    local record=${_tcomp_hits[_tcomp_selected]}
-    _tcomp_hist_decode "${${record#*$'\t'}%%$'\t'*}"
-    BUFFER=$REPLY
-    CURSOR=${#BUFFER}
-  elif ! _tcomp_abbr_expand_line; then
+  if ! _tcomp_abbr_expand_line; then
     # An expansion left a %| spot to fill in (e.g. a commit message): edit, don't run.
     _tcomp_selected=1
     _tcomp_hits=(); POSTDISPLAY=''
@@ -1147,7 +1145,7 @@ _tcomp_hist_row() {
 }
 
 _tcomp_hist_footer() {
-  local hint='  ↵ run   → edit   ↑↓ move   ^R search   ^G close' start
+  local hint='  ↵ fill   → edit   ↑↓ move   ^R search   ^G close' start
   (( _tcomp_search_mode )) && hint='  ↵ fill   → edit   ↑↓ move   type to filter   ^R/^G close'
   start=$(( ${#BUFFER} + ${#POSTDISPLAY} + 1 ))
   POSTDISPLAY+=$'\n'$hint

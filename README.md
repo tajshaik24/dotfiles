@@ -91,7 +91,7 @@ descriptions, paths, branches, and `◷` rows from commands you've run in the cu
 | `Tab` | Expand an abbreviation; else accept the highlighted candidate (skipping `◷` history rows); else native completion |
 | `Shift+Tab` | Native zsh completion |
 | `↑` / `↓` | Move through the menu |
-| `↑` on an empty line | Open this directory's recent commands, newest first. `↑` older, `↓` past the newest closes, `Enter` runs, `→` fills in (to fix a typo, say), `Ctrl+G` closes |
+| `↑` on an empty line | Open this directory's recent commands, newest first. `↑` older, `↓` past the newest closes, `Enter`, `→` or `Tab` puts one on the line to edit (`Enter` again runs it), `Ctrl+G` closes |
 | `→` | Accept the highlighted item (a history row fills the whole command) |
 | `Ctrl+R` | Search every session's history for what's on the line: commands starting with it, then containing it, then with its letters in order (any case), newest first, with the matched letters in yellow. Typing narrows, `↑`/`↓` move, `Enter`, `→` or `Tab` puts one on the line, `Ctrl+R` again or `Ctrl+G` closes. Failed commands are kept too, marked `✗`; the first use imports zsh's history |
 | `Enter` | Expand abbreviations, then run. Never accepts a menu suggestion |

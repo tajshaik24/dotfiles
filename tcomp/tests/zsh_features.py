@@ -136,7 +136,7 @@ try:
     clear()
 
     # 5. Up on an empty line opens history menu (newest at the bottom; Up walks up into the past)
-    def menu(): return [l for l in screen().splitlines()[1:] if l.strip() and '◷ history' not in l and '↵ run' not in l]
+    def menu(): return [l for l in screen().splitlines()[1:] if l.strip() and '◷ history' not in l and '↵ fill' not in l]
     def sel(): return next((l for l in screen().splitlines() if '→' in l), '')
     keys('Up'); wait(lambda: 'echo newest' in screen() and line().strip() == '', 'history menu'); settle(); shot('up-history-menu')
     rows = menu()
@@ -144,10 +144,10 @@ try:
     assert [r.lstrip('→ ').split('  ')[0] for r in rows] == [
         LONG[:63] + '…', 'git status',
         'ls -la src', 'echo first', 'git log --oneline', 'echo newest'], rows
-    assert '◷ history' in screen().splitlines()[1] and '↵ run' in last(), screen()   # header, rows, hints
+    assert '◷ history' in screen().splitlines()[1] and '↵ fill' in last(), screen()   # header, rows, hints
     head = next(l for l in screen().splitlines() if '◷ history' in l)
     assert '~/repo' in head and '1/6' in head, head
-    assert '↵ run' in screen(), 'key hints footer'
+    assert '↵ fill' in screen(), 'key hints footer'
     assert sum('echo first' in r for r in rows) == 1, 'dedupe failed'
     assert not any('elsewhere' in r for r in rows), 'other folder leaked'
     ok('Up opens folder history, oldest on top, newest at the bottom, deduped, with header and key hints')
@@ -171,8 +171,10 @@ try:
     assert cd_row.rstrip().endswith('now'), 'age column: ' + cd_row
     ok('History menu shows how long ago each command ran: ' + cd_row.strip())
     if sel().lstrip('→ ').startswith('cd .'): keys('Up'); settle()
-    keys('Enter'); wait(out.exists, 'Enter ran selected command')
-    ok('Enter runs the highlighted history command')
+    keys('Enter'); wait(lambda: line().startswith('touch'), 'Enter fills'); settle()
+    assert not out.exists(), 'the first Enter should not run the command'
+    keys('Enter'); wait(out.exists, 'second Enter ran the command')
+    ok('Enter puts the highlighted history command on the line; a second Enter runs it')
     settle()
     keys('Up'); wait(lambda: 'touch' in screen(), 'menu'); keys('C-g'); settle()
     assert 'touch' not in screen() and line().strip() == ''
@@ -292,7 +294,7 @@ try:
     assert first.rstrip() == '→ ' + LONG[:64], first   # no run time recorded: blank age
     assert rest.strip() == LONG[64:] and rest.startswith('  ' + LONG[64:]), rest
     assert all(len(l) < 100 for l in lines), 'no line fills the terminal width'
-    assert '↵ run' in last(), screen()
+    assert '↵ fill' in last(), screen()
     ok('History menu shows a long command in full, continuing on its own indented line')
     keys('C-g'); clear()
 
@@ -381,6 +383,7 @@ try:
     assert ran_last().split('\t', 1)[1] == full.replace('\n', '\x1e') == last_hist(), (ran_last(), last_hist())
     ok('A command typed over several lines is saved whole, not in pieces')
     keys('Up'); wait(lambda: 'for i in a b; do↵  echo' in sel(), 'one row with ↵'); settle(); shot('multiline-row')
+    keys('Enter'); wait(lambda: line().startswith('for i in a b; do'), 'Enter fills'); settle()
     keys('Enter'); wait(lambda: multi.read_text() == 'a\nb\n' * 2, 'reran from Up'); settle()
     keys('C-l'); keys('C-r'); keys('-l', 'in a b'); wait(lambda: 'for i in a b' in selected(), 'multi-line in Ctrl+R'); settle()
     keys('Enter'); wait(lambda: 'for i in a b; do\n  echo' in screen(), 'line breaks restored'); settle(); shot('multiline-filled')
