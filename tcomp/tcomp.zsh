@@ -32,16 +32,19 @@ typeset -g _tcomp_abbr_file="$HOME/.config/tcomp/abbr.tsv" _tcomp_abbr_stamp=''
 typeset -gi _tcomp_hist_mode=0 _tcomp_hist_max=20 _tcomp_search_mode=0 _tcomp_hist_first=1
 
 _tcomp_load_usage() {
-  local kind context label key weight
+  local kind context label key weight line
   local file="$HOME/.config/tcomp/usage.log"
   [[ -r $file ]] || return
-  while IFS=$'\x1f' read -r kind context label; do
-    [[ ( $kind == C || $kind == R ) && -n $label ]] || continue
+  # Read the file in one go: `read` fetches a byte at a time.
+  for line in "${(@f)$(<$file)}"; do
+    [[ $line == [CR]$'\x1f'*$'\x1f'?* ]] || continue
+    kind=${line%%$'\x1f'*} label=${line#*$'\x1f'}
+    context=${label%%$'\x1f'*} label=${label#*$'\x1f'}
     key="$context"$'\x1f'"$label"
     weight=1
     [[ $kind == C ]] && weight=3
     _tcomp_usage[$key]=$(( ${_tcomp_usage[$key]:-0} + weight ))
-  done < "$file"
+  done
 }
 _tcomp_load_usage
 
@@ -73,22 +76,36 @@ _tcomp_history_load_dir() {
   _tcomp_history_dir=$PWD
   _tcomp_history_lines=()
   _tcomp_history_time=()
-  local dir line when file="$HOME/.config/tcomp/history.tsv"
+  local line when file="$HOME/.config/tcomp/history.tsv"
   [[ -r $file ]] || return
   # <dir> US <command> [US <unix time>]; older lines have no time.
-  while IFS=$'\x1f' read -r dir line when; do
-    [[ $dir == $_tcomp_history_dir && -n $line ]] || continue
+  local -a records=( "${(@f)$(<$file)}" )
+  for line in "${(@M)records:#${(b)PWD}$'\x1f'*}"; do
+    line=${line#*$'\x1f'} when=''
+    [[ $line == *$'\x1f'* ]] && when=${line#*$'\x1f'} line=${line%%$'\x1f'*}
+    [[ -n $line ]] || continue
     _tcomp_history_lines+=( "$line" )
     [[ $when == <-> ]] && _tcomp_history_time[$line]=$when
-  done < "$file"
+  done
   (( $#_tcomp_history_lines > 1000 )) && _tcomp_history_lines=( "${_tcomp_history_lines[-1000,-1][@]}" )
 }
 
+# The history files and menus keep a command on one line: a line break is stored as
+# \x1e and a tab as \x1d. Sets REPLY; false for a command with other control characters.
+_tcomp_hist_encode() {
+  REPLY=$1
+  while [[ $REPLY == *$'\n' ]]; do REPLY=${REPLY%$'\n'}; done
+  [[ -n ${REPLY//[[:space:]]/} && ${REPLY//[$'\n\t']/} != *[[:cntrl:]]* ]] || return 1
+  REPLY=${${REPLY//$'\n'/$'\x1e'}//$'\t'/$'\x1d'}
+}
+
+_tcomp_hist_decode() { REPLY=${${1//$'\x1e'/$'\n'}//$'\x1d'/$'\t'} }
+
+# A leading space keeps a command out, as it does for Ctrl+R.
 _tcomp_history_record() {
-  local line=$1 file="$HOME/.config/tcomp/history.tsv"
-  [[ -n $line && $line != *$'\n'* && $line != *$'\r'* && $line != *$'\x1f'* \
-    && $PWD != *$'\n'* && $PWD != *$'\r'* && $PWD != *$'\x1f'* ]] || return
-  [[ -o hist_ignore_space && $line == ' '* ]] && return
+  local line file="$HOME/.config/tcomp/history.tsv" REPLY
+  [[ $1 != ' '* && $PWD != *[[:cntrl:]]* ]] && _tcomp_hist_encode "$1" || return
+  line=$REPLY
   (umask 077; mkdir -p -- "${file:h}" && touch -- "$file" && chmod 600 "$file" && printf '%s\x1f%s\x1f%s\n' "$PWD" "$line" "$EPOCHSECONDS" >> "$file") || return
   [[ $_tcomp_history_dir == $PWD ]] || _tcomp_history_load_dir
   _tcomp_history_lines+=( "$line" )
@@ -785,8 +802,10 @@ _tcomp_choose() {
   local rest=${record#*$'\t'} insert
   insert=${rest%%$'\t'*}
   if [[ ${record##*$'\t'} == history ]]; then
-    BUFFER=$insert
+    _tcomp_hist_decode "$insert"
+    BUFFER=$REPLY
     CURSOR=${#BUFFER}
+    _tcomp_moved=0   # the arrows picked this row, not anything in the next menu
     _tcomp_selected=1
     _tcomp_preview
     zle -R
@@ -797,7 +816,8 @@ _tcomp_choose() {
   local context="${(j: :)context_words}"
   (( _tcomp_injected )) && prefix+=' '
   local space=' '
-  [[ -n $suffix || $insert == */ ]] && space=''
+  # git's own completions already end in a space.
+  [[ -n $suffix || $insert == */ || $insert == *[^\\]' ' ]] && space=''
   BUFFER="$prefix$insert$space$suffix"
   CURSOR=$(( ${#prefix} + ${#insert} + ${#space} ))
   _tcomp_record C "$context" "$label"
@@ -849,7 +869,8 @@ _tcomp_accept_line() {
     local record=${_tcomp_hits[_tcomp_selected]} rest insert prefix
     rest=${record#*$'\t'}; insert=${rest%%$'\t'*}
     if [[ ${record##*$'\t'} == history ]]; then
-      BUFFER=$insert
+      _tcomp_hist_decode "$insert"
+      BUFFER=$REPLY
     else
       prefix=${BUFFER[1,_tcomp_start]}
       (( _tcomp_injected )) && prefix+=' '
@@ -862,7 +883,8 @@ _tcomp_accept_line() {
   if _tcomp_in_hist; then
     # Enter in the history menu runs the highlighted command, like Up + Enter.
     local record=${_tcomp_hits[_tcomp_selected]}
-    BUFFER=${${record#*$'\t'}%%$'\t'*}
+    _tcomp_hist_decode "${${record#*$'\t'}%%$'\t'*}"
+    BUFFER=$REPLY
     CURSOR=${#BUFFER}
   elif ! _tcomp_abbr_expand_line; then
     # An expansion left a %| spot to fill in (e.g. a commit message): edit, don't run.
@@ -876,7 +898,9 @@ _tcomp_accept_line() {
   _tcomp_hist_mode=0
   _tcomp_search_mode=0
   _tcomp_async_cancel
-  _tcomp_history_record "$BUFFER"
+  # With the lines already entered at a continuation prompt. Saved once zsh has the
+  # whole command: by preexec, or by precmd if it was a syntax error and never ran.
+  _tcomp_ran_entered=$PREBUFFER$BUFFER
   _tcomp_record_line "$BUFFER"
   POSTDISPLAY=''
   region_highlight=(${region_highlight:#*memo=tcomp})
@@ -1037,13 +1061,17 @@ _tcomp_hist_header() {
 # One history row: selection bar, command name in colour, age on the right,
 # Ctrl+R matches in yellow. Long commands are cut with … unless selected; the
 # selected one shows in full, continuing on indented lines of its own (never
-# left for the terminal to wrap). $5 is the row's description: "@<time>" from Ctrl+R.
+# left for the terminal to wrap). Line breaks show as ↵, and a red ✗ marks a command
+# that failed last time. $5 is the row's description: "@<time>" from Ctrl+R, negative
+# if it failed.
 _tcomp_hist_row() {
-  local -i index=$1 start=$2 width=$3 end age_start selected=0 i n from to off visible
+  local -i index=$1 start=$2 width=$3 end age_start failed=0 selected=0 i n from to off visible
   local label=$4 text row marker='  ' age_color=8 range bg='' piece
   local -i t=${_tcomp_history_time[$label]:-0} r=${_tcomp_ran_time[$label]:-0}
-  (( r > t )) && t=r
-  [[ $5 == @<-> ]] && (( ${5#@} > t )) && t=${5#@}
+  [[ $5 == @(|-)<-> ]] && r=${5#@}
+  (( r < 0 )) && { failed=1; r=$(( -r )) }
+  if (( r >= t )); then t=r; else failed=0; fi   # an older run says nothing about the latest
+  label=${${label//$'\x1e'/↵}//$'\x1d'/ }   # same length, so match offsets still hold
   _tcomp_short_ago $t
   (( t && EPOCHSECONDS - t < 3600 )) && age_color=green
   (( t && EPOCHSECONDS - t >= 3600 && EPOCHSECONDS - t < 86400 )) && age_color=yellow
@@ -1058,16 +1086,17 @@ _tcomp_hist_row() {
     pieces=( "$text" )
   fi
   (( $#pieces )) || pieces=( '' )
+  local mark=' ✗'
   # starts[i]: where piece i begins in POSTDISPLAY (0-based, like region_highlight).
   local -a starts
   for (( n = 1; n <= $#pieces; n++ )); do
     if (( n == 1 )); then
-      printf -v row '%s%-*s  %3s' "$marker" $width "${pieces[1]}" "$REPLY"
-      age_start=$(( start + 2 + width + 2 ))
+      printf -v row '%s%-*s %s %3s' "$marker" $width "${pieces[1]}" "${mark[failed+1]}" "$REPLY"
+      age_start=$(( start + 2 + width + 3 ))
     else
       POSTDISPLAY+=$'\n'
       start=$(( ${#BUFFER} + ${#POSTDISPLAY} ))
-      printf -v row '  %-*s     ' $width "${pieces[n]}"
+      printf -v row '  %-*s      ' $width "${pieces[n]}"
     fi
     starts+=( $(( start + 2 )) )
     POSTDISPLAY+=$row
@@ -1079,7 +1108,7 @@ _tcomp_hist_row() {
       )
     fi
   done
-  local word=${label%% *}
+  local word=${label%%[ ↵]*}
   (( ${#word} > ${#pieces[1]} )) && word=${pieces[1]}
   [[ $word == *… ]] && word=${word%…}
   if (( selected )); then
@@ -1094,6 +1123,7 @@ _tcomp_hist_row() {
       "$age_start $((age_start + 3)) fg=$age_color memo=tcomp"
     )
   fi
+  (( failed )) && region_highlight+=( "$((age_start - 2)) $((age_start - 1)) fg=red$bg memo=tcomp" )
   if (( _tcomp_search_mode )) && _tcomp_match_ranges "$label"; then
     visible=${#label}
     (( ! selected && ${#label} > width )) && visible=$(( width - 1 ))
@@ -1128,7 +1158,7 @@ _tcomp_hist_open() {
   _tcomp_ran_load   # run times for the age column
   _tcomp_hits=()
   for line in "${(@Oa)_tcomp_history_lines}"; do        # newest first
-    [[ -n $line && -z ${seen[$line]} && $line != *[[:cntrl:]]* ]] || continue
+    [[ -n $line && -z ${seen[$line]} && ${line//[$'\x1d\x1e']/} != *[[:cntrl:]]* ]] || continue
     seen[$line]=1
     _tcomp_hits+=( "$line"$'\t'"$line"$'\tHistory\thistory' )
     (( $#_tcomp_hits >= _tcomp_hist_max )) && break
@@ -1154,22 +1184,22 @@ _tcomp_cancel() {
 }
 
 # ---------------------------------------------------------------- Ctrl+R search
-# ~/.config/tcomp/ran.tsv: <unix time><TAB><command>, one line per command that
-# exited 0, from every session. Seeded once from zsh's history (time 0).
+# ~/.config/tcomp/ran.tsv: <unix time><TAB><command>, one line per command run, from
+# every session. The time is negative if it failed. Seeded once from zsh's history (time 0).
 # Ctrl+R lists them newest first, each once, filtered by the line: commands
 # starting with it, then containing it, then with its letters in order.
 
-typeset -g _tcomp_ran_file="$HOME/.config/tcomp/ran.tsv" _tcomp_ran_stamp='' _tcomp_ran_pending=''
+typeset -g _tcomp_ran_file="$HOME/.config/tcomp/ran.tsv" _tcomp_ran_stamp='' _tcomp_ran_pending='' _tcomp_ran_entered=''
 typeset -ga _tcomp_ran          # newest first, unique
-typeset -gA _tcomp_ran_time     # command -> unix time of its latest run
+typeset -gA _tcomp_ran_time     # command -> unix time of its latest run (negative: it failed)
 typeset -gi _tcomp_ran_max=2000 _tcomp_ran_nlines=0
 
 _tcomp_ran_seed() {
   [[ -e $_tcomp_ran_file ]] && return
-  local -i n; local line out=''
+  local -i n; local line out='' REPLY
   for n in ${(on)${(k)history}}; do
     line=${history[$n]}
-    [[ -n ${line// } && $line != *[[:cntrl:]]* ]] && out+=$'0\t'"$line"$'\n'
+    [[ $line != ' '* ]] && _tcomp_hist_encode "$line" && out+=$'0\t'"$REPLY"$'\n'
   done
   (umask 077; mkdir -p -- "${_tcomp_ran_file:h}" && print -rn -- "$out" >> "$_tcomp_ran_file")
 }
@@ -1219,18 +1249,29 @@ _tcomp_ran_load() {
 }
 
 _tcomp_ran_preexec() {
-  _tcomp_ran_pending=$1
+  local REPLY
+  _tcomp_ran_entered=''
+  _tcomp_ran_pending=''
+  _tcomp_history_record "$1"
   # A leading space keeps a command out of history, as hist_ignore_space does.
-  [[ $1 == ' '* || -z ${1// } || $1 == *[[:cntrl:]]* ]] && _tcomp_ran_pending=''
+  [[ $1 != ' '* ]] && _tcomp_hist_encode "$1" && _tcomp_ran_pending=$REPLY
 }
 
 _tcomp_ran_precmd() {
   local -i rc=$?
-  local command=$_tcomp_ran_pending
-  _tcomp_ran_pending=''
-  (( rc == 0 )) && [[ -n $command ]] || return
+  local command=$_tcomp_ran_pending entered=$_tcomp_ran_entered sign='' REPLY
+  _tcomp_ran_pending='' _tcomp_ran_entered=''
+  if [[ -z $command && -n $entered ]]; then
+    # Entered but never ran: a syntax error. Keep it, so it can be corrected.
+    _tcomp_history_record "$entered"
+    [[ $entered != ' '* ]] && _tcomp_hist_encode "$entered" && command=$REPLY
+    rc=1
+  fi
+  [[ -n $command ]] || return
+  # Ctrl+Z only pauses a command.
+  (( rc && rc != 127 + ${signals[(i)TSTP]} )) && sign='-'
   _tcomp_ran_seed   # creates the file private; no fork per prompt after that
-  { print -r -- "$EPOCHSECONDS"$'\t'"$command" >> "$_tcomp_ran_file" } 2>/dev/null
+  { print -r -- "$sign$EPOCHSECONDS"$'\t'"$command" >> "$_tcomp_ran_file" } 2>/dev/null
 }
 add-zsh-hook preexec _tcomp_ran_preexec
 add-zsh-hook precmd _tcomp_ran_precmd
@@ -1252,7 +1293,7 @@ _tcomp_match_ranges() {
   emulate -L zsh
   setopt extended_glob
   reply=()
-  local label=${(L)1} query=${(L)${BUFFER##[[:space:]]#}} char before
+  local label=${(L)1} query=${(L)${${BUFFER##[[:space:]]#}//$'\n'/$'\x1e'}} char before
   [[ -n $query ]] || return 1
   if [[ $label == *"$query"* ]]; then
     before=${label%%"$query"*}
@@ -1277,7 +1318,7 @@ _tcomp_search_fill() {
   _tcomp_hits=(); _tcomp_popular_count=0
   POSTDISPLAY=''
   region_highlight=(${region_highlight:#*memo=tcomp})
-  local query=${BUFFER##[[:space:]]#} char fuzzy='' command
+  local query=${${BUFFER##[[:space:]]#}//$'\n'/$'\x1e'} char fuzzy='' command
   local -a found prefix contains
   if [[ -z $query ]]; then
     found=( "${_tcomp_ran[@]}" )
@@ -1369,8 +1410,9 @@ _tcomp_tab() {
   zle expand-or-complete
 }
 
-# Each prompt starts with the history menu closed.
-_tcomp_line_init() { _tcomp_moved=0; _tcomp_hist_mode=0; _tcomp_search_mode=0; _tcomp_cache_buffer=''; _tcomp_async_cancel }
+# Each prompt starts with the history menu closed. At a continuation prompt the command
+# isn't finished, so Ctrl+C there leaves nothing to save.
+_tcomp_line_init() { [[ $CONTEXT == cont ]] && _tcomp_ran_entered=''; _tcomp_moved=0; _tcomp_hist_mode=0; _tcomp_search_mode=0; _tcomp_cache_buffer=''; _tcomp_async_cancel }
 autoload -Uz add-zle-hook-widget
 add-zle-hook-widget line-init _tcomp_line_init
 

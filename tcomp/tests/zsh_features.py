@@ -192,7 +192,7 @@ try:
     keys('C-g'); clear()
 
     # 5b. Enter takes the highlighted completion only after arrowing to it
-    def last_hist(): return (cfg / 'history.tsv').read_text().splitlines()[-1].split('\x1f')[1]
+    def last_hist(): return (cfg / 'history.tsv').read_text().rstrip('\n').split('\n')[-1].split('\x1f')[1]
     keys('-l', 'ls -d '); wait(lambda: 'src' in screen() and '→' in screen(), 'ls -d menu'); settle()
     keys('Enter'); wait(lambda: last_hist().rstrip() == 'ls -d', 'trailing space runs as typed')
     ok('Enter after a space, without arrowing, runs the line as typed')
@@ -349,8 +349,47 @@ try:
     assert RAN.read_text().splitlines()[-1].split('\t')[0] != '0'
     keys('-l', 'false'); keys('Enter'); keys('-l', ' echo secret'); keys('Enter'); keys('-l', 'true'); keys('Enter')
     wait(lambda: RAN.read_text().splitlines()[-1].endswith('\ttrue'), 'true recorded')
-    text = RAN.read_text(); assert '\tfalse' not in text and 'secret' not in text, text
-    ok('Only commands that exit 0 are kept, and never a leading-space one')
+    text = RAN.read_text(); assert 'secret' not in text and ' echo secret' not in (cfg / 'history.tsv').read_text(), text
+    assert re.search(r'^-\d+\tfalse$', text, re.M) and re.search(r'^\d+\ttrue$', text, re.M), text
+    ok('Failed commands are kept, marked as failed; leading-space ones never are')
+    keys('C-l'); keys('C-r'); wait(search_open, 'search'); settle(); shot('failed-row')
+    marked = [l for l in screen().splitlines() if '✗' in l]
+    assert len(marked) == 1 and 'false' in marked[0], screen()
+    ok('Only the failed row shows ✗: ' + marked[0].strip())
+    keys('C-g'); clear()
+
+    # 12. Fix a typo: a failed command and a syntax error both come back for editing
+    def ran_last(): return RAN.read_text().rstrip('\n').split('\n')[-1]   # splitlines() would split at \x1e
+    keys('-l', 'ehco typo-fix'); keys('Enter'); wait(lambda: ran_last().endswith('\tehco typo-fix'), 'typo saved'); settle()
+    keys('Up'); wait(lambda: 'ehco typo-fix' in sel(), 'typo on top of Up menu'); settle()
+    assert '✗' in sel(), sel()
+    keys('Right'); wait(lambda: line().rstrip() == 'ehco typo-fix', 'on the line to edit'); settle()
+    ok('Up then Right puts a mistyped command on the line to correct')
+    clear()
+    keys('-l', 'echo oops )'); keys('Enter'); wait(lambda: ran_last().endswith('\techo oops )'), 'syntax error saved'); settle()
+    assert ran_last().startswith('-') and last_hist() == 'echo oops )', ran_last()
+    keys('C-r'); keys('-l', 'oops'); wait(lambda: 'echo oops )' in selected(), 'syntax error in Ctrl+R'); settle()
+    keys('Enter'); wait(lambda: line().rstrip() == 'echo oops )', 'fills'); settle()
+    ok('A command with a syntax error can be brought back and fixed')
+    clear()
+
+    # 13. Commands with line breaks
+    multi = home / 'multi'
+    keys('-l', 'for i in a b; do'); keys('Enter'); settle(); keys('-l', '  echo "$i" >> ' + str(multi)); keys('Enter'); settle()
+    keys('-l', 'done'); keys('Enter'); wait(lambda: multi.exists() and multi.read_text() == 'a\nb\n', 'loop ran'); settle()
+    full = f'for i in a b; do\n  echo "$i" >> {multi}\ndone'
+    assert ran_last().split('\t', 1)[1] == full.replace('\n', '\x1e') == last_hist(), (ran_last(), last_hist())
+    ok('A command typed over several lines is saved whole, not in pieces')
+    keys('Up'); wait(lambda: 'for i in a b; do↵  echo' in sel(), 'one row with ↵'); settle(); shot('multiline-row')
+    keys('Enter'); wait(lambda: multi.read_text() == 'a\nb\n' * 2, 'reran from Up'); settle()
+    keys('C-l'); keys('C-r'); keys('-l', 'in a b'); wait(lambda: 'for i in a b' in selected(), 'multi-line in Ctrl+R'); settle()
+    keys('Enter'); wait(lambda: 'for i in a b; do\n  echo' in screen(), 'line breaks restored'); settle(); shot('multiline-filled')
+    keys('Enter'); wait(lambda: multi.read_text() == 'a\nb\n' * 3, 'reran from Ctrl+R'); settle()
+    assert last_hist() == full.replace('\n', '\x1e'), last_hist()
+    ok('It shows on one row with ↵, and comes back and reruns exactly as typed')
+    keys('-l', 'if true; then'); keys('Enter'); settle(); keys('C-c'); settle()
+    assert 'if true' not in RAN.read_text() + (cfg / 'history.tsv').read_text()
+    ok('Ctrl+C part way through a multi-line command saves nothing')
     keys('C-l'); settle()
     with RAN.open('a') as f: f.write(f'{NOW}\techo from-another-tab\n')
     keys('C-r'); wait(lambda: 'echo from-another-tab' in selected(), "another session's commands show")

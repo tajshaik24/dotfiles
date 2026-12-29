@@ -91,10 +91,14 @@ descriptions, paths, branches, and `◷` rows from commands you've run in the cu
 | `Tab` | Expand an abbreviation; else accept the highlighted candidate (skipping `◷` history rows); else native completion |
 | `Shift+Tab` | Native zsh completion |
 | `↑` / `↓` | Move through the menu |
-| `↑` on an empty line | Open this directory's recent commands, newest first. `↑` older, `↓` past the newest closes, `Enter` runs, `→` fills in, `Ctrl+G` closes |
+| `↑` on an empty line | Open this directory's recent commands, newest first. `↑` older, `↓` past the newest closes, `Enter` runs, `→` fills in (to fix a typo, say), `Ctrl+G` closes |
 | `→` | Accept the highlighted item (a history row fills the whole command) |
-| `Ctrl+R` | Search every session's history for what's on the line: commands starting with it, then containing it, then with its letters in order (any case), newest first, with the matched letters in yellow. Typing narrows, `↑`/`↓` move, `Enter`, `→` or `Tab` puts one on the line, `Ctrl+R` again or `Ctrl+G` closes. Only commands that exited 0 are kept; the first use imports zsh's history |
+| `Ctrl+R` | Search every session's history for what's on the line: commands starting with it, then containing it, then with its letters in order (any case), newest first, with the matched letters in yellow. Typing narrows, `↑`/`↓` move, `Enter`, `→` or `Tab` puts one on the line, `Ctrl+R` again or `Ctrl+G` closes. Failed commands are kept too, marked `✗`; the first use imports zsh's history |
 | `Enter` | Expand abbreviations, then run. Never accepts a menu suggestion |
+
+Both history menus show a multi-line command on one row, with `↵` for each line break, and put
+it back exactly as typed. A command that starts with a space isn't kept in either. zsh's own
+history (`Ctrl+P`) keeps 50,000 commands, saved as you run them.
 
 How it works, and its tests: [tcomp/README.md](tcomp/README.md).
 
@@ -154,6 +158,11 @@ default: `<repo>/.claude/worktrees/<name>` on branch `worktree-<name>`.
 
 ## Notes
 
+- **Startup time** — the default Node goes straight on `PATH` and nvm loads the first time you
+  run `nvm` (a default that isn't a version number, like `lts/*`, loads it at startup).
+  conda's shell hook is cached in `~/.cache/zsh` and refreshed when conda or `.condarc`
+  changes; delete that folder to force it. To cache a slow completion command in
+  `~/.zshrc.local`: `cached_eval tool "$commands[tool]" -- tool completion zsh`.
 - **Conda** — the prompt shows the active env itself. Run
   `conda config --set changeps1 false` once per machine so it doesn't appear twice.
 - **Don't install zsh-autocomplete** — it rebinds the same widgets as tcomp.
@@ -174,7 +183,6 @@ default: `<repo>/.claude/worktrees/<name>` on branch `worktree-<name>`.
 | `zshrc` | PATH, completion, nvm, conda auto-detection, tcomp, syntax highlighting |
 | `.zsh_prompt/zsh_theme` | Prompt: user@host, path, git dirty/ahead state; branch, SHA and status on the right |
 | `.zsh_prompt/aliases` | `sync_dotfiles`, directory-stack options, `...` global aliases |
-| `.zsh_prompt/git_completion_custom.zsh` | Lists the current branch first in git branch completion |
 | `.zsh_prompt/plugins/git` | Git prompt helpers (from oh-my-zsh) |
 | `.zsh_prompt/private_keys.example` | Template for secrets; copy to `private_keys` (gitignored) |
 | `.zshrc.local.example` | Template for per-machine settings in `~/.zshrc.local` (gitignored) |
