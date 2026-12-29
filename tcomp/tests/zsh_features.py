@@ -136,7 +136,7 @@ try:
     clear()
 
     # 5. Up on an empty line opens history menu (newest at the bottom; Up walks up into the past)
-    def menu(): return [l for l in screen().splitlines()[1:] if l.strip() and '◷ history' not in l and '↵ fill' not in l]
+    def menu(): return [l for l in screen().splitlines()[1:] if l.strip() and '◷ history' not in l and '↵ edit' not in l]
     def sel(): return next((l for l in screen().splitlines() if '→' in l), '')
     keys('Up'); wait(lambda: 'echo newest' in screen() and line().strip() == '', 'history menu'); settle(); shot('up-history-menu')
     rows = menu()
@@ -144,10 +144,10 @@ try:
     assert [r.lstrip('→ ').split('  ')[0] for r in rows] == [
         LONG[:63] + '…', 'git status',
         'ls -la src', 'echo first', 'git log --oneline', 'echo newest'], rows
-    assert '◷ history' in screen().splitlines()[1] and '↵ fill' in last(), screen()   # header, rows, hints
+    assert '◷ history' in screen().splitlines()[1] and '↵ edit' in last(), screen()   # header, rows, hints
     head = next(l for l in screen().splitlines() if '◷ history' in l)
     assert '~/repo' in head and '1/6' in head, head
-    assert '↵ fill' in screen(), 'key hints footer'
+    assert '↵ edit' in screen(), 'key hints footer'
     assert sum('echo first' in r for r in rows) == 1, 'dedupe failed'
     assert not any('elsewhere' in r for r in rows), 'other folder leaked'
     ok('Up opens folder history, oldest on top, newest at the bottom, deduped, with header and key hints')
@@ -294,7 +294,7 @@ try:
     assert first.rstrip() == '→ ' + LONG[:64], first   # no run time recorded: blank age
     assert rest.strip() == LONG[64:] and rest.startswith('  ' + LONG[64:]), rest
     assert all(len(l) < 100 for l in lines), 'no line fills the terminal width'
-    assert '↵ fill' in last(), screen()
+    assert '↵ edit' in last(), screen()
     ok('History menu shows a long command in full, continuing on its own indented line')
     keys('C-g'); clear()
 
@@ -319,13 +319,13 @@ try:
         if not search_open(): return []
         out = []
         for l in screen().splitlines()[1:]:
-            if not l.strip() or '⌕ search' in l or '↵ fill' in l: continue
+            if not l.strip() or '⌕ search' in l or '↵ edit' in l: continue
             parts = re.split(r'\s{2,}', l.lstrip('→ ').rstrip())
             out.append((parts[0], parts[1] if len(parts) > 1 else ''))
         return out
     keys('C-r'); wait(lambda: len(hist_rows()) == 4, 'Ctrl+R lists each command once')
     assert 'git commit -m wip' in selected(), screen()
-    assert 'every session' in screen() and '1/4' in screen() and '↵ fill' in screen(), screen()
+    assert 'every session' in screen() and '1/4' in screen() and '↵ edit' in screen(), screen()
     assert hist_rows() == [('git checkout main', ''), ('cargo build', '1h'), ('echo git', '30m'), ('git commit -m wip', 'now')], hist_rows()
     ok('Ctrl+R on an empty line: newest at the bottom, each once, with when it ran')
     keys('-l', 'git'); wait(lambda: len(hist_rows()) == 3, 'typing narrows')

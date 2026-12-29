@@ -1145,8 +1145,8 @@ _tcomp_hist_row() {
 }
 
 _tcomp_hist_footer() {
-  local hint='  ↵ fill   → edit   ↑↓ move   ^R search   ^G close' start
-  (( _tcomp_search_mode )) && hint='  ↵ fill   → edit   ↑↓ move   type to filter   ^R/^G close'
+  local hint='  ↵ edit   ↑↓ move   ^R search   ^G close' start
+  (( _tcomp_search_mode )) && hint='  ↵ edit   ↑↓ move   type to filter   ^R/^G close'
   start=$(( ${#BUFFER} + ${#POSTDISPLAY} + 1 ))
   POSTDISPLAY+=$'\n'$hint
   region_highlight+=( "$start $((start + ${#hint})) fg=8 memo=tcomp" )
